@@ -166,7 +166,7 @@ return [
     |
     */
 
-    'timeout' => 3.0,
+    'timeout' => 10.0,
 
     'outbox' => [
         'path' => null,
