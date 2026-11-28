@@ -30,4 +30,11 @@ class StoreCalendarFeedRequest extends FormRequest
             'client_uuid' => ['nullable', 'uuid'],
         ];
     }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('url')) {
+            $this->merge(['url' => CalendarFeed::httpsUrl($this->input('url'))]);
+        }
+    }
 }

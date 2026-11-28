@@ -4,6 +4,8 @@ use App\Enums\CalendarColor;
 use App\Mcp\Tools\Calendar\UpdateCalendarFeed;
 use App\Models\CalendarFeed;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Mcp\SunnyTestServer;
 
 test('it updates the provided fields on a calendar feed', function () {
@@ -89,3 +91,17 @@ test('it refuses a blank name, url or color and leaves the feed unchanged', func
     'url' => ['url', 'The url cannot be blank.'],
     'color' => ['color', 'The color cannot be blank.'],
 ]);
+
+test('it saves a webcal link as https', function () {
+    Storage::fake();
+    Http::fake(['https://example.com/*' => Http::response(file_get_contents(base_path('tests/Fixtures/ics/events.ics')))]);
+
+    $user = User::factory()->create();
+    $feed = CalendarFeed::factory()->for($user->currentTeam)->create();
+
+    SunnyTestServer::actingAs($user)
+        ->tool(UpdateCalendarFeed::class, ['id' => $feed->id, 'url' => 'webcals://example.com/new.ics'])
+        ->assertOk();
+
+    expect($feed->refresh()->url)->toBe('https://example.com/new.ics');
+});

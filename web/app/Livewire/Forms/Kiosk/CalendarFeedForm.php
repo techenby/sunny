@@ -35,6 +35,8 @@ class CalendarFeedForm extends Form
 
     public function save(Team $team): void
     {
+        $this->url = CalendarFeed::httpsUrl($this->url);
+
         $data = $this->validate();
 
         if ($this->editingFeed) {
