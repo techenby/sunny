@@ -221,6 +221,7 @@ return [
         'storage/framework/testing',
         'storage/logs/laravel.log',
         'public/images/sunny.icon',
+        'vendor/nativephp/php-bin',
     ],
 
     /*
