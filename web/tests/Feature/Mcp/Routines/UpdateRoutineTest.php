@@ -83,6 +83,17 @@ test('it ignores weekdays sent on their own for a routine that does not use them
     expect($routine->refresh()->weekdays)->toBeNull();
 });
 
+test('it refuses to empty the weekdays of a weekly routine', function () {
+    $user = User::factory()->create();
+    $routine = Routine::factory()->for($user->currentTeam)->weekly([Carbon::MONDAY, Carbon::FRIDAY])->create();
+
+    SunnyTestServer::actingAs($user)
+        ->tool(UpdateRoutine::class, ['id' => $routine->id, 'weekdays' => []])
+        ->assertHasErrors(['Weekly routines need at least one weekday']);
+
+    expect($routine->refresh()->weekdays)->toBe([Carbon::MONDAY, Carbon::FRIDAY]);
+});
+
 test('it requires weekdays when switching to weekly', function () {
     $user = User::factory()->create();
     $routine = Routine::factory()->for($user->currentTeam)->daily()->create();

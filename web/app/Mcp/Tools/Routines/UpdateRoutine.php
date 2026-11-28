@@ -8,6 +8,7 @@ use App\Enums\RoutineFrequency;
 use App\Enums\TimeOfDay;
 use App\Mcp\Tools\Routines\Concerns\FormatsRoutines;
 use App\Mcp\Tools\Routines\Concerns\ValidatesRoutineSchedules;
+use App\Models\Team;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
@@ -36,9 +37,9 @@ class UpdateRoutine extends Tool
             'user_id' => ['nullable', 'integer', Rule::in($team->members()->pluck('users.id'))],
             'time_of_day' => ['sometimes', 'required', Rule::enum(TimeOfDay::class)],
             'frequency' => ['sometimes', 'required', Rule::enum(RoutineFrequency::class)],
-            'weekdays' => [Rule::requiredIf($request->get('frequency') === RoutineFrequency::Weekly->value), 'nullable', 'array'],
+            'weekdays' => [Rule::requiredIf(fn (): bool => $this->changesScheduleOf($request, $team, RoutineFrequency::Weekly, 'weekdays')), 'nullable', 'array'],
             'weekdays.*' => ['integer', 'between:0,6', 'distinct'],
-            'day_of_month' => [Rule::requiredIf($request->get('frequency') === RoutineFrequency::Monthly->value), 'nullable', 'integer', 'between:1,31'],
+            'day_of_month' => [Rule::requiredIf(fn (): bool => $this->changesScheduleOf($request, $team, RoutineFrequency::Monthly, 'day_of_month')), 'nullable', 'integer', 'between:1,31'],
             'starts_on' => ['sometimes', 'required', 'date'],
             'is_active' => ['sometimes', 'boolean'],
         ], $this->scheduleMessages());
@@ -60,6 +61,18 @@ class UpdateRoutine extends Tool
         $routine->update($data);
 
         return Response::structured($this->routineWithStepsPayload($routine->load(['user', 'steps'])));
+    }
+
+    private function changesScheduleOf(Request $request, Team $team, RoutineFrequency $frequency, string $field): bool
+    {
+        $arguments = $request->all();
+
+        if (array_key_exists('frequency', $arguments)) {
+            return $arguments['frequency'] === $frequency->value;
+        }
+
+        return array_key_exists($field, $arguments)
+            && $team->routines()->whereKey($request->get('id'))->first()?->frequency === $frequency;
     }
 
     /** @return array<string, JsonSchema> */

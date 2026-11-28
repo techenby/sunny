@@ -242,6 +242,25 @@ test('update keeps weekdays sent on their own in step with the stored frequency'
         ->and($weekly->fresh()->weekdays)->toBe([2, 4]);
 });
 
+test('update refuses to empty the schedule a routine runs on', function () {
+    $user = User::factory()->create();
+    $weekly = Routine::factory()->for($user->currentTeam)->weekly([1, 5])->create();
+    $monthly = Routine::factory()->for($user->currentTeam)->monthly(15)->create();
+
+    $this->actingAs($user)
+        ->patchJson(route('api.routines.update', [$user->currentTeam, $weekly]), ['weekdays' => []])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('weekdays');
+
+    $this->actingAs($user)
+        ->patchJson(route('api.routines.update', [$user->currentTeam, $monthly]), ['day_of_month' => null])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('day_of_month');
+
+    expect($weekly->fresh()->weekdays)->toBe([1, 5])
+        ->and($monthly->fresh()->day_of_month)->toBe(15);
+});
+
 test('update can hand a routine to the whole household', function () {
     $user = User::factory()->create();
     $routine = Routine::factory()->for($user->currentTeam)->assignedTo($user)->create();

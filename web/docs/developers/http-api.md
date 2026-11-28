@@ -495,7 +495,9 @@ Create a routine with:
 `frequency` must be `daily`, `weekly`, or `monthly`. A weekly routine needs
 `weekdays`, from `0` (Sunday) to `6` (Saturday); a monthly routine needs a
 `day_of_month` from `1` to `31`, and runs on the last day of shorter months.
-SunnyHome clears whichever of the two the frequency doesn't use. `starts_on`
+SunnyHome clears whichever of the two the frequency doesn't use. An update
+that sends only `weekdays` or `day_of_month` is checked against the routine's
+saved frequency, so it can't empty the schedule a routine runs on. `starts_on`
 (`YYYY-MM-DD`) defaults to today in the team's timezone, and `is_active`
 defaults to `true`; pausing a routine stops it appearing from today onward.
 `user_id` is optional and must be a member of the team; leave it `null` for a
