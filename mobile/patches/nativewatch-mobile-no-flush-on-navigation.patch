@@ -1,0 +1,11 @@
+diff --git a/src/NativeUiLifecycle.php b/src/NativeUiLifecycle.php
+--- a/src/NativeUiLifecycle.php
++++ b/src/NativeUiLifecycle.php
+@@ -29,7 +29,6 @@
+ 
+         try {
+             $this->client->storeActivities();
+-            $this->client->flush();
+         } catch (Throwable) {
+             // Diagnostics must never escape into the native event loop.
+         } finally {
