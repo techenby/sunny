@@ -36,7 +36,7 @@ class UpdateCalendarFeed extends Tool
             'name.required' => 'The name cannot be blank. Leave it out to keep the current name.',
             'url.required' => 'The url cannot be blank. Leave it out to keep the current URL.',
             'color.required' => 'The color cannot be blank. Leave it out to keep the current color.',
-            'url.url' => 'The url must be a valid http, https or webcal URL pointing to an ICS calendar file.',
+            'url.url' => 'The url must be a valid http, https, webcal or webcals URL pointing to an ICS calendar file.',
             'color.enum' => 'The color must be one of: ' . collect(CalendarColor::cases())->map(fn (CalendarColor $color): string => "{$color->value} ({$color->name})")->implode(', ') . '.',
         ]);
 
@@ -68,7 +68,7 @@ class UpdateCalendarFeed extends Tool
                 ->max(255)
                 ->description('A new display name for the calendar feed.'),
             'url' => $schema->string()
-                ->description('A new http(s) or webcal URL of the ICS (iCalendar) file for this feed. A webcal link is saved as https.'),
+                ->description('A new http(s), webcal or webcals URL of the ICS (iCalendar) file for this feed. A webcal or webcals link is saved as https.'),
             'color' => $schema->string()
                 ->enum(array_column(CalendarColor::cases(), 'value'))
                 ->description('A new display color for this feed\'s events. One of: ' . collect(CalendarColor::cases())->map(fn (CalendarColor $color): string => "{$color->value} ({$color->name})")->implode(', ') . '.'),

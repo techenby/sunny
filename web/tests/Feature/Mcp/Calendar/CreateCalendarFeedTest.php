@@ -83,5 +83,5 @@ test('it rejects an invalid url', function () {
             'url' => 'not-a-url',
             'color' => CalendarColor::Blue->value,
         ])
-        ->assertHasErrors(['The url must be a valid http, https or webcal URL pointing to an ICS calendar file.']);
+        ->assertHasErrors(['The url must be a valid http, https, webcal or webcals URL pointing to an ICS calendar file.']);
 });

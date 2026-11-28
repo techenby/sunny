@@ -28,8 +28,8 @@ Enter the following details:
 
 - **Name**: A recognizable name, such as `Personal`, `Family`, or `Work`.
 - **URL**: The iCalendar URL copied from Proton Calendar, Google Calendar, or
-  another calendar provider. A `webcal://` link works too; SunnyHome saves it
-  as `https://`.
+  another calendar provider. You can paste a `webcal://` or `webcals://` link
+  as it is; SunnyHome saves it as `https://`.
 - **Color**: The color used for this feed's events on the kiosk.
 
 ![The Add Feed form with fields for a name, URL, and color.](/images/kiosk/calendar-feeds/kiosk-add-feed.png)
