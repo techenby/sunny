@@ -12,6 +12,7 @@ use RuntimeException;
 use Saloon\Exceptions\Request\FatalRequestException;
 use Saloon\Exceptions\Request\RequestException;
 use Saloon\Exceptions\Request\Statuses\UnauthorizedException;
+use ZXN\NativeWatch\Core\Laravel\NativeWatch;
 
 #[Signature('sunny:sync')]
 #[Description('Synchronize Sunny data opportunistically in the background')]
@@ -19,10 +20,17 @@ class SunnySyncCommand extends Command
 {
     public function handle(SunnySyncCoordinator $coordinator): int
     {
-        if (! $coordinator->isDue()) {
-            return self::SUCCESS;
+        if ($coordinator->isDue()) {
+            $this->sync($coordinator);
         }
 
+        NativeWatch::flush();
+
+        return self::SUCCESS;
+    }
+
+    private function sync(SunnySyncCoordinator $coordinator): void
+    {
         try {
             $coordinator->sync();
         } catch (AuthenticationException|UnauthorizedException) {
@@ -32,7 +40,5 @@ class SunnySyncCommand extends Command
         } catch (RequestException|FatalRequestException|RuntimeException $exception) {
             report($exception);
         }
-
-        return self::SUCCESS;
     }
 }

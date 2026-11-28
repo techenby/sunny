@@ -5,6 +5,7 @@ namespace App\Http\Integrations\Sunny;
 use Illuminate\Support\Facades\Cache;
 use Native\Mobile\AsyncTask;
 use RuntimeException;
+use ZXN\NativeWatch\Core\Laravel\NativeWatch;
 
 class SunnySyncCoordinator
 {
@@ -103,10 +104,14 @@ class SunnySyncCoordinator
         }
 
         AsyncTask::dispatch(static function () use ($token): bool {
-            $synced = app(self::class)->sync($token);
-            Cache::forget(self::DISPATCH_KEY);
+            try {
+                $synced = app(self::class)->sync($token);
+                Cache::forget(self::DISPATCH_KEY);
 
-            return $synced;
+                return $synced;
+            } finally {
+                NativeWatch::flush();
+            }
         })->shared('sunny-sync-complete');
     }
 
