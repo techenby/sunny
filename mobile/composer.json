@@ -218,6 +218,12 @@
                     "description": "iOS: move a toast's action buttons under the message at accessibility text sizes, so the message doesn't break letter by letter beside them",
                     "url": "patches/victorycodedev-toastkit-ios-stack-actions-at-large-text.patch"
                 }
+            ],
+            "zinxan/native-mobile": [
+                {
+                    "description": "Don't send NativeWatch reports on every screen change and tap, so a slow or failing send can't hold up navigation; they still go out when a request or background task finishes (zinxan/native.mobile#8)",
+                    "url": "patches/nativewatch-mobile-no-flush-on-navigation.patch"
+                }
             ]
         }
     },

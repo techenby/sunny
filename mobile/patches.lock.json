@@ -1,5 +1,5 @@
 {
-    "_hash": "2aa4f76984961f09b71a187558d020cc11535e7558dd234491a83caa963f7511",
+    "_hash": "cb01e712d74b843c702abbd197e8fd4946435ae3c6a7e9d72dcfdabbd14a04ae",
     "patches": {
         "nativephp/mobile-camera": [
             {
@@ -231,6 +231,18 @@
                 "description": "iOS: move a toast's action buttons under the message at accessibility text sizes, so the message doesn't break letter by letter beside them",
                 "url": "patches/victorycodedev-toastkit-ios-stack-actions-at-large-text.patch",
                 "sha256": "bf13eedd224b1464ecb1cf38a036d78f7e7e3befe45e77d80c63f388912b7165",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            }
+        ],
+        "zinxan/native-mobile": [
+            {
+                "package": "zinxan/native-mobile",
+                "description": "Don't send NativeWatch reports on every screen change and tap, so a slow or failing send can't hold up navigation; they still go out when a request or background task finishes (zinxan/native.mobile#8)",
+                "url": "patches/nativewatch-mobile-no-flush-on-navigation.patch",
+                "sha256": "d8ade7468548ea637e758b20d72258cb38adb70740d50664f702ef3dc17256b1",
                 "depth": 1,
                 "extra": {
                     "provenance": "root"
