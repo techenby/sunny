@@ -20,7 +20,7 @@
         'border border-(--event-color)/25 bg-[color-mix(in_oklab,var(--event-color)_14%,white)] text-zinc-900 [--event-muted:var(--color-zinc-600)] dark:bg-[color-mix(in_oklab,var(--event-color)_30%,var(--color-zinc-950))] dark:text-zinc-100 dark:[--event-muted:var(--color-zinc-300)]' => $look === 'tinted',
         'border border-(--event-color) bg-(--event-color) text-(--event-text) shadow-xs [--event-muted:var(--event-text)]' => $look === 'filled',
         'border-2 border-dashed border-(--event-color) bg-white text-zinc-900 [--event-muted:var(--color-zinc-500)] dark:bg-zinc-950 dark:text-zinc-100 dark:[--event-muted:var(--color-zinc-400)]' => $look === 'outlined',
-        'border-l-(--event-color)' => in_array($look, ['stripe', 'tinted']),
+        'border-l-(--event-color) dark:border-l-(--event-color)' => in_array($look, ['stripe', 'tinted']),
         $compact ? 'border-l-3' : 'border-l-4' => in_array($look, ['stripe', 'tinted']),
         '[border-left-style:dashed]' => $needsAction && in_array($look, ['stripe', 'tinted']),
         'line-through decoration-2 opacity-60' => ($event['response_status'] ?? null) === 'DECLINED',
