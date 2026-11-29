@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools\Lists;
 
+use App\Mcp\Tools\Lists\Concerns\AcceptsChecklistItems;
 use App\Mcp\Tools\Lists\Concerns\FormatsChecklists;
 use App\Models\ChecklistItem;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -15,23 +16,24 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Add one or more items to the end of a checklist on the current team, e.g. ["milk", "eggs"] on a shopping list. New items start incomplete.')]
+#[Description('Add one or more items to the end of a checklist on the current team, e.g. ["milk", "eggs"] on a shopping list. An item can also be an object with a name and a url, e.g. {"name": "Headphones", "url": "https://example.com/headphones"} on a wish list. New items start incomplete.')]
 class AddChecklistItems extends Tool
 {
+    use AcceptsChecklistItems;
     use FormatsChecklists;
 
     public function handle(Request $request): Response|ResponseFactory
     {
+        $this->normalizeChecklistItems($request);
+
         $validated = $request->validate([
             'checklist_id' => ['required', 'integer'],
             'items' => ['required', 'array', 'min:1', 'max:100'],
-            'items.*' => ['required', 'string', 'max:255'],
+            ...$this->checklistItemRules(),
         ], [
             'items.required' => 'Provide at least one item name to add.',
             'items.min' => 'Provide at least one item name to add.',
-            'items.*.required' => 'Each item must be a non-empty name.',
-            'items.*.string' => 'Each item must be a name given as a string.',
-            'items.*.max' => 'Each item name may not be longer than 255 characters.',
+            ...$this->checklistItemMessages(),
         ]);
 
         $checklist = $request->user()->currentTeam->checklists()->find($validated['checklist_id']);
@@ -43,7 +45,7 @@ class AddChecklistItems extends Tool
         Gate::forUser($request->user())->authorize('update', $checklist);
 
         $items = DB::transaction(fn (): array => array_map(
-            fn (string $name): ChecklistItem => $checklist->items()->create(['name' => $name]),
+            fn (array $item): ChecklistItem => $checklist->items()->create($item),
             $validated['items'],
         ));
 
@@ -62,9 +64,9 @@ class AddChecklistItems extends Tool
                 ->description('The id of the checklist to add items to. Use the list-checklists tool to find ids.')
                 ->required(),
             'items' => $schema->array()
-                ->items($schema->string()->max(255))
+                ->items($this->checklistItemInputSchema($schema))
                 ->min(1)
-                ->description('The names of the items to add, in order.')
+                ->description('The items to add, in order: each a name, or an object with a name and a url.')
                 ->required(),
         ];
     }
