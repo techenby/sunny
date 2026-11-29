@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\AlternativeController;
 use App\Http\Controllers\AppLinkAssociationController;
 use App\Http\Controllers\CostsController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Middleware\EnsureTeamMembership;
+use App\Support\Alternatives;
 use Illuminate\Support\Facades\Route;
 use Laravel\Head\Facades\Schema;
 
@@ -29,6 +31,7 @@ Route::view('terms', 'legal.terms')->name('terms')->withHead(title: 'Terms of Se
 Route::view('delete-account', 'legal.delete-account')->name('delete-account')->withHead(title: 'Delete your account');
 Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('costs', CostsController::class)->name('costs')->withHead(title: 'What it costs');
+Route::get('alternatives/{alternative}', AlternativeController::class)->whereIn('alternative', Alternatives::slugs())->name('alternatives.show');
 
 Route::get('.well-known/apple-app-site-association', [AppLinkAssociationController::class, 'apple'])->name('app-links.apple');
 Route::get('.well-known/assetlinks.json', [AppLinkAssociationController::class, 'android'])->name('app-links.android');
