@@ -558,7 +558,7 @@ it('keeps coral out of text, except for a selected or active state', function ()
         'routine-detail' => [
             'text-theme-primary-text">{{ $loop->iteration }}' => 'The step just moved, in reorder mode.',
         ],
-        'today' => [
+        'routine-step-row' => [
             '-just-ticked' => 'A step just ticked off.',
         ],
     ];

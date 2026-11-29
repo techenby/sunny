@@ -52,6 +52,21 @@ test('it completes a step and returns the updated progress', function () {
     expect($step->refresh()->completed_by)->toBe($user->id);
 });
 
+test('it refuses to complete a step for a later day', function () {
+    $user = User::factory()->create();
+    $routine = Routine::factory()->for($user->currentTeam)->create();
+    $occurrence = RoutineOccurrence::factory()->for($routine)->dueOn(CarbonImmutable::parse('2026-10-01'))->create();
+    $step = RoutineOccurrenceStep::factory()->for($occurrence, 'occurrence')
+        ->for(RoutineStep::factory()->for($routine), 'step')
+        ->create();
+
+    SunnyServer::actingAs($user)
+        ->tool(CompleteRoutineStep::class, ['occurrence_step_id' => $step->id])
+        ->assertHasErrors(['This step is for a later day. Tick it off on the day.']);
+
+    expect($step->fresh()->isCompleted())->toBeFalse();
+});
+
 test('it uncompletes a step', function () {
     $user = User::factory()->create();
     $routine = Routine::factory()->for($user->currentTeam)->create();

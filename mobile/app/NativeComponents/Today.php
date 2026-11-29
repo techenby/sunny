@@ -160,6 +160,14 @@ class Today extends Component
     }
 
     #[Computed]
+    public function isLater(): bool
+    {
+        $today = $this->today();
+
+        return $today !== null && $this->day()->greaterThan($today);
+    }
+
+    #[Computed]
     public function canGoBack(): bool
     {
         $day = $this->day();

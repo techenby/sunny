@@ -15,6 +15,7 @@ use App\Models\RoutineOccurrenceStep;
 use App\Models\Team;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Native\Mobile\Testing\Native;
 use Saloon\Enums\Method;
 use Saloon\Exceptions\Request\FatalRequestException;
@@ -556,6 +557,23 @@ it('keeps showing a downloaded day when it cannot be refreshed', function (MockR
     'offline' => fn (): MockResponse => routineDayOfflineResponse(),
     'unavailable' => fn (): MockResponse => MockResponse::make([], 500),
 ]);
+
+it('shows a later day’s steps without offering to tick them off', function (): void {
+    Native::visit('/today')
+        ->tap('next-day')
+        ->assertSet('isLater', true)
+        ->assertSee('Kitchen bin')
+        ->assertElement('column', fn (array $node): bool => ($node['ref'] ?? null) === 'routine-step-31')
+        ->assertMissingElement('pressable', fn (array $node): bool => ($node['ref'] ?? null) === 'routine-step-31')
+        ->assertAccessible();
+});
+
+it('refuses to queue a tick for a later day', function (): void {
+    expect(fn () => app(SunnyOutbox::class)->queueRoutineStep(31, true))
+        ->toThrow(ValidationException::class, 'This step is for a later day. Tick it off on the day.')
+        ->and(RoutineOccurrenceStep::forCurrentServer()->find(31)->completed_at)->toBeNull()
+        ->and(PendingWrite::query()->for('routine_occurrence_steps', 31)->exists())->toBeFalse();
+});
 
 it('keeps a past day on screen when a sync finishes after ticking it', function (): void {
     $yesterday = now()->subDay()->toDateString();

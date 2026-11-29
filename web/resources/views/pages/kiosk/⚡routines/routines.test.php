@@ -189,6 +189,25 @@ test('navigating changes the day and keeps completions apart', function () use (
         ->and($component->get('columns')[0]['completed'])->toBe(1);
 });
 
+test('a later day shows its steps but will not tick them off', function () use ($routineBoardUser) {
+    [$user, $team] = $routineBoardUser();
+    $routine = Routine::factory()->for($team)->daily()->household()->create(['starts_on' => now()->subMonth()]);
+    RoutineStep::factory()->for($routine)->create(['name' => 'Water plants']);
+
+    $component = Livewire::actingAs($user)->test('pages::kiosk.routines')->call('next');
+
+    expect($component->get('isLater'))->toBeTrue();
+
+    $step = RoutineOccurrenceStep::whereRelation('occurrence', 'due_on', $team->today()->addDay()->toDateString())->sole();
+
+    $component->assertSee('Water plants')
+        ->assertSeeHtml('disabled')
+        ->call('setStepCompleted', $step->id, true)
+        ->assertHasErrors('completed');
+
+    expect($step->fresh()->isCompleted())->toBeFalse();
+});
+
 test('a day with no routines shows the empty state', function () use ($routineBoardUser) {
     $this->travelTo(Date::parse('2026-08-11 12:00')); // Tuesday
     [$user, $team] = $routineBoardUser();

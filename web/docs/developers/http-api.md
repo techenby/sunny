@@ -531,7 +531,9 @@ Complete a step with:
 
 Send `false` to uncomplete it. The request sets the step's state rather than
 toggling it, so retrying it is safe: completing a step that's already complete
-keeps the original `completed_at` and `completed_by`.
+keeps the original `completed_at` and `completed_by`. A step for a later day,
+in the team's timezone, can't be completed yet: the request returns `422` on
+`completed`. Unchecking one still works.
 
 ## Incremental synchronization
 

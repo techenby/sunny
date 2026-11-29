@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 
 #[Fillable(['routine_occurrence_id', 'routine_step_id'])]
 class RoutineOccurrenceStep extends Model
@@ -48,6 +49,11 @@ class RoutineOccurrenceStep extends Model
 
     public function complete(?User $user = null): void
     {
+        throw_if(
+            $this->occurrence->isDueLater(),
+            ValidationException::withMessages(['completed' => [__('This step is for a later day. Tick it off on the day.')]]),
+        );
+
         $this->update([
             'completed_at' => now(),
             'completed_by' => $user?->id,

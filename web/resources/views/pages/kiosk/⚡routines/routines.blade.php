@@ -94,6 +94,7 @@
                                             wire:key="routine-occurrence-step-{{ $step->id }}"
                                             :value="$step->id"
                                             :checked="$step->isCompleted()"
+                                            :disabled="$this->isLater"
                                             x-on:change="setCompleted($el, {{ $step->id }})"
                                             class="items-center"
                                         >

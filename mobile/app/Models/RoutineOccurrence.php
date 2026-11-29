@@ -34,6 +34,13 @@ class RoutineOccurrence extends Model
         $query->forCurrentServer()->where('team_id', app(SunnyTeam::class)->current()?->id);
     }
 
+    public function isDueLater(): bool
+    {
+        $team = Team::query()->where('server', $this->server)->find($this->team_id);
+
+        return $team !== null && substr((string) $this->due_on, 0, 10) > $team->today()->toDateString();
+    }
+
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
