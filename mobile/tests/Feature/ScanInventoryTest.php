@@ -6,10 +6,12 @@ use App\Models\Item;
 use App\Models\PendingWrite;
 use App\Models\ScanDraft;
 use App\NativeComponents\ScanInventory;
+use App\Support\NameSuggestions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Events\Camera\PhotoTaken;
 use Native\Mobile\Events\Gallery\MediaSelected;
@@ -24,6 +26,8 @@ use Sunny\ItemScanner\Events\ItemRepeated;
 use Sunny\ItemScanner\Events\PhotoCaptured;
 
 beforeEach(function (): void {
+    Storage::fake();
+    app(NameSuggestions::class)->turn(true);
     seedSunnyData();
 });
 
@@ -92,6 +96,20 @@ it('scans without Apple Intelligence, leaving the naming to the user', function 
     'Apple Intelligence off' => [['available' => false, 'reason' => 'appleIntelligenceNotEnabled']],
     'model downloading' => [['available' => false, 'reason' => 'modelNotReady']],
 ]);
+
+it('leaves the naming to the user when name suggestions are turned off', function () {
+    app(NameSuggestions::class)->turn(false);
+    fakeScanner();
+
+    $screen = Native::visit('/inventory/scan')
+        ->assertSee('Take a photo of each thing, then give each one a name.')
+        ->assertDontSee('What are you scanning?')
+        ->emitNative(PhotoCaptured::class, ['id' => 'scan', 'path' => '/tmp/hammer.jpg'])
+        ->assertNativeNotCalled('ItemScanner.Identify')
+        ->assertDontSee('Identifying…');
+
+    expect($screen->get('candidates')[0])->toMatchArray(['photoPath' => '/tmp/hammer.jpg', 'suggestedName' => '', 'scanId' => null]);
+});
 
 it('falls back to the system camera when the capture camera isn’t available', function () {
     Native::fakeBridge()->withoutCapability('ItemScanner.Availability', 'ItemScanner.Capture');

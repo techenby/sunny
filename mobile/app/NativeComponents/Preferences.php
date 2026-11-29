@@ -10,6 +10,7 @@ use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Support\CrashReports;
+use App\Support\NameSuggestions;
 use App\Support\Toast;
 use Illuminate\View\View;
 use Native\Mobile\AsyncTask;
@@ -36,11 +37,17 @@ class Preferences extends Component
 
     public bool $shareCrashReports = false;
 
+    public bool $canSuggestNames = false;
+
+    public bool $suggestNames = false;
+
     public function mount(): void
     {
         $this->activeTeamId = app(SunnyTeam::class)->current()?->id;
         $this->canShareCrashReports = app(CrashReports::class)->available();
         $this->shareCrashReports = app(CrashReports::class)->sharing();
+        $this->canSuggestNames = app(NameSuggestions::class)->available();
+        $this->suggestNames = app(NameSuggestions::class)->enabled();
         $this->profile = app(SunnyStore::class)->profile();
 
         if ($this->profile === null) {
@@ -126,6 +133,12 @@ class Preferences extends Component
 
         $crashReports->markAsked();
         $this->shareCrashReports = $crashReports->sharing();
+    }
+
+    public function setNameSuggestions(bool $on): void
+    {
+        app(NameSuggestions::class)->turn($on);
+        $this->suggestNames = app(NameSuggestions::class)->enabled();
     }
 
     public function openSecuritySettings(): void

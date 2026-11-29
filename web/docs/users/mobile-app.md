@@ -104,11 +104,13 @@ Your work stays saved as a draft per team until you submit it or choose
 - **Continuous camera (iOS):** Taking photos keeps the camera open between
   shots and includes a **+1** button to add another copy of the item you just
   photographed without taking a second photo.
-- **On-device AI suggestions (iOS 27 with Apple Intelligence):** When supported
-  by your iPhone, SunnyHome runs on-device to suggest a name, category, and
-  quantity for each photo. Photos never leave your device for identification.
-  You can also add an optional hint under **What are you scanning?** to improve
-  suggestions.
+- **Optional name suggestions (iOS 27 with Apple Intelligence):** Off unless
+  you turn on **Suggest names from photos** in **Settings → Privacy**. The
+  setting only appears on iPhones that support it. When it's on, SunnyHome runs
+  on-device to suggest a name, category, and quantity for each photo. Photos
+  never leave your device for identification. You can also add an optional hint
+  under **What are you scanning?** to improve suggestions. When it's off, you
+  name each item yourself.
 
 ## Scan and print inventory labels
 
@@ -156,7 +158,9 @@ Tap the gear icon on **Summary** to open **Settings**:
   invitations).
 - Update your **Account** name or email, change your **Password**, **Log out**,
   or **Delete account**.
-- Under **Privacy**, choose whether to **Share crash reports** (off by default).
+- Under **Privacy**, choose whether to **Suggest names from photos** in Bulk
+  add (on supported iPhones) and whether to **Share crash reports**. Both are
+  off by default.
 - The app automatically follows your phone's system light or dark appearance.
 
 ## What still requires the website

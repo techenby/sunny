@@ -53,7 +53,8 @@ quickly.
 > [!TIP]
 > Adding a whole shelf or box at once? Use **Bulk add** in the
 > [mobile app](/docs/users/mobile-app#bulk-add-to-inventory) to photograph
-> several belongings in a row.
+> several belongings in a row. On supported iPhones it can also suggest names
+> from the photos, which is off until you turn it on in **Settings → Privacy**.
 
 ## View an entry
 
