@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\View\ViewException;
 use Laradocs\Icons\IconRegistry;
 use Laravel\Head\Enums\ImageType;
 use Laravel\Head\Enums\OgType;
@@ -23,6 +22,7 @@ use Laravel\Head\Facades\Head;
 use Laravel\Head\HeadBuilder;
 use Laravel\Passport\Passport;
 use Livewire\Livewire;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -49,7 +49,7 @@ class AppServiceProvider extends ServiceProvider
 
             try {
                 return Blade::render('<flux:icon :$name :$variant />', ['name' => $name, 'variant' => $variant]);
-            } catch (ViewException) {
+            } catch (Throwable) {
                 return '';
             }
         }));
