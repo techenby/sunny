@@ -1,3 +1,9 @@
+@php
+    $accent = config('laradocs.ui.accent');
+    $fontSans = config('laradocs.ui.fonts.sans');
+    $fontMono = config('laradocs.ui.fonts.mono');
+    $fontDisplay = config('laradocs.ui.fonts.display') ?: $fontSans;
+@endphp
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Ubuntu+Mono:wght@400;700&display=swap">
@@ -12,19 +18,19 @@
     --dc-rule:          oklch(0.88 0.014 35 / 0.7);
     --dc-rule-strong:   oklch(0.80 0.016 35 / 0.85);
     --dc-sidebar-bg:    oklch(0.992 0.004 35);
-    --dc-accent:        oklch(0.65 0.18 30);
+    --dc-accent:        @if($accent){{ $accent }}@else oklch(0.65 0.18 30)@endif;
     --dc-accent-fg:     oklch(0.98 0.006 35);
-    --dc-accent-soft:   oklch(0.65 0.18 30 / 0.10);
-    --dc-accent-line:   oklch(0.65 0.18 30 / 0.35);
+    --dc-accent-soft:   @if($accent)color-mix(in oklch, {{ $accent }} 10%, transparent)@else oklch(0.65 0.18 30 / 0.10)@endif;
+    --dc-accent-line:   @if($accent)color-mix(in oklch, {{ $accent }} 35%, transparent)@else oklch(0.65 0.18 30 / 0.35)@endif;
     --dc-code-bg:       oklch(0.965 0.010 35);
     --dc-code-fg:       oklch(0.20 0.008 35);
     --dc-radius:        0.5rem;
     --dc-radius-lg:     0.75rem;
     --dc-shadow:        0 1px 2px oklch(0.55 0.10 30 / 0.06);
     --dc-shadow-pop:    0 16px 36px -16px oklch(0.55 0.10 30 / 0.18);
-    --dc-font:          "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --dc-display:       "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --dc-mono:          "Ubuntu Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --dc-font:          @if($fontSans){{ $fontSans }}@else"Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif @endif;
+    --dc-display:       @if($fontDisplay){{ $fontDisplay }}@else"Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif @endif;
+    --dc-mono:          @if($fontMono){{ $fontMono }}@else"Ubuntu Mono", ui-monospace, SFMono-Regular, Menlo, monospace @endif;
   }
 
   [data-theme="dark"] {
@@ -37,10 +43,10 @@
     --dc-rule:          oklch(0.95 0.008 35 / 0.10);
     --dc-rule-strong:   oklch(0.95 0.008 35 / 0.18);
     --dc-sidebar-bg:    oklch(0.15 0.007 35);
-    --dc-accent:        oklch(0.72 0.16 30);
+    --dc-accent:        @if($accent){{ $accent }}@else oklch(0.72 0.16 30)@endif;
     --dc-accent-fg:     oklch(0.16 0.02 35);
-    --dc-accent-soft:   oklch(0.72 0.16 30 / 0.14);
-    --dc-accent-line:   oklch(0.72 0.16 30 / 0.40);
+    --dc-accent-soft:   @if($accent)color-mix(in oklch, {{ $accent }} 14%, transparent)@else oklch(0.72 0.16 30 / 0.14)@endif;
+    --dc-accent-line:   @if($accent)color-mix(in oklch, {{ $accent }} 40%, transparent)@else oklch(0.72 0.16 30 / 0.40)@endif;
     --dc-code-bg:       oklch(0.20 0.010 35);
     --dc-code-fg:       oklch(0.96 0.006 35);
     --dc-shadow:        0 1px 2px rgba(0, 0, 0, .35);
@@ -58,10 +64,10 @@
       --dc-rule:          oklch(0.95 0.008 35 / 0.10);
       --dc-rule-strong:   oklch(0.95 0.008 35 / 0.18);
       --dc-sidebar-bg:    oklch(0.15 0.007 35);
-      --dc-accent:        oklch(0.72 0.16 30);
+      --dc-accent:        @if($accent){{ $accent }}@else oklch(0.72 0.16 30)@endif;
       --dc-accent-fg:     oklch(0.16 0.02 35);
-      --dc-accent-soft:   oklch(0.72 0.16 30 / 0.14);
-      --dc-accent-line:   oklch(0.72 0.16 30 / 0.40);
+      --dc-accent-soft:   @if($accent)color-mix(in oklch, {{ $accent }} 14%, transparent)@else oklch(0.72 0.16 30 / 0.14)@endif;
+      --dc-accent-line:   @if($accent)color-mix(in oklch, {{ $accent }} 40%, transparent)@else oklch(0.72 0.16 30 / 0.40)@endif;
       --dc-code-bg:       oklch(0.20 0.010 35);
       --dc-code-fg:       oklch(0.96 0.006 35);
       --dc-shadow:        0 1px 2px rgba(0, 0, 0, .35);

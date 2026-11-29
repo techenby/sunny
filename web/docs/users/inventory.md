@@ -37,7 +37,7 @@ it go?** determines where the entry sits in the hierarchy.
 4. Enter a name and choose **Place**, **Storage**, or **Thing**.
 5. Confirm **Where does it go?**, or choose **Home** / **Not in a place yet** to
    put it at the top level.
-6. Optionally add a JPG or PNG photo up to 5 MB. You can add more photos from
+6. Optionally add a JPG or PNG photo up to 10 MB. You can add more photos from
    the entry's page once it is saved.
 7. Add any **Extra details** you want (up to 50 key/value pairs), such as serial
    number, purchase date, size, or warranty information.

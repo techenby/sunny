@@ -40,7 +40,7 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configureLaradocs(): void
     {
-        $this->app->make(IconRegistry::class)->register('heroicons', function (string $name, string $variant): string {
+        $this->app->make(IconRegistry::class)->register('heroicons', fn (string $name, string $variant): string => once(function () use ($name, $variant): string {
             if (! preg_match('/^[a-z0-9-]+$/', $name)) {
                 return '';
             }
@@ -64,7 +64,7 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return (string) preg_replace('/\s*\{\{\s*\$attributes[^}]*\}\}/', '', $matches[1]);
-        });
+        }));
     }
 
     protected function configureHead(): void

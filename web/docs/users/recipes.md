@@ -19,7 +19,7 @@ the same collection, while each team keeps its own separate cookbook.
 3. Enter a name and any details you want to keep, such as **Tags**,
    **Servings**, **Prep Time**, **Cook Time**, **Total Time**, **Description**,
    **Ingredients**, **Instructions**, **Notes**, and **Nutrition**.
-4. Optionally add a JPG or PNG photo up to 5 MB.
+4. Optionally add a JPG or PNG photo up to 10 MB.
 5. Select **Create Recipe**.
 
 Only the name is required. You can return later and select **Edit** on the

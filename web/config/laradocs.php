@@ -459,7 +459,7 @@ return [
     'ui' => [
         'theme' => env('LARADOCS_THEME', 'auto'),
         'preset' => env('LARADOCS_UI_PRESET', 'classic'),
-        'accent' => env('LARADOCS_ACCENT', 'oklch(0.65 0.18 30)'),
+        'accent' => env('LARADOCS_ACCENT'),
         'content_width' => env('LARADOCS_CONTENT_WIDTH'),
         'webfonts' => false,
         'fonts' => [
@@ -517,7 +517,7 @@ return [
                 ['label' => 'Privacy', 'url' => '/privacy'],
                 ['label' => 'Terms', 'url' => '/terms'],
                 ['label' => 'What it costs', 'url' => '/costs'],
-                ['label' => 'GitHub', 'url' => 'https://github.com/techenby/sunny', 'external' => true],
+                ['label' => 'GitHub', 'url' => env('LARADOCS_GITHUB_URL', 'https://github.com/techenby/sunny'), 'external' => true],
             ],
         ],
 
@@ -546,7 +546,7 @@ return [
         |   Laradocs::getLastUpdatedUsing(fn (\Laradocs\Documents\Document $doc) => ...);
         | A registered closure always takes precedence over this setting.
         */
-        'last_updated_source' => env('LARADOCS_LAST_UPDATED_SOURCE', 'front_matter_or_mtime'),
+        'last_updated_source' => env('LARADOCS_LAST_UPDATED_SOURCE', 'front_matter'),
 
         'search' => [
             'enabled' => (bool) env('LARADOCS_SEARCH', true),
