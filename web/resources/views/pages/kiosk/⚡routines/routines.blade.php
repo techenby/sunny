@@ -40,6 +40,10 @@
 
                                 try {
                                     await $wire.setStepCompleted(stepId, completed)
+
+                                    if (@js($this->isLater) && ! completed) {
+                                        checkbox.disabled = true
+                                    }
                                 } catch {
                                     checkbox.checked = ! completed
                                     this.completed += completed ? -1 : 1
@@ -94,6 +98,7 @@
                                             wire:key="routine-occurrence-step-{{ $step->id }}"
                                             :value="$step->id"
                                             :checked="$step->isCompleted()"
+                                            :disabled="$this->isLater && ! $step->isCompleted()"
                                             x-on:change="setCompleted($el, {{ $step->id }})"
                                             class="items-center"
                                         >

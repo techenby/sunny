@@ -206,6 +206,9 @@ class SunnyOutbox
             if ($step === null) {
                 $this->gone('step', 'This step is no longer available.');
             }
+            if ($completed && $step->occurrence->isDueLater()) {
+                throw ValidationException::withMessages(['completed' => 'This step is for a later day. Tick it off on the day.']);
+            }
             $step->update(['completed_at' => $completed ? now() : null]);
 
             $write = PendingWrite::query()->for('routine_occurrence_steps', $id)->first() ?? new PendingWrite([

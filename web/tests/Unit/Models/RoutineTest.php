@@ -11,6 +11,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Validation\ValidationException;
 
 test('a routine belongs to a team', function () {
     $team = Team::factory()->create();
@@ -174,12 +175,21 @@ test('setting an occurrence step completed is safe to repeat', function () {
         ->and($step->completed_by)->toBeNull();
 });
 
+test('a step for a later day cannot be completed', function () {
+    $routine = Routine::factory()->daily()->create();
+    $occurrence = RoutineOccurrence::factory()->for($routine)->dueOn($routine->team->today()->addDay())->create();
+    $step = RoutineOccurrenceStep::factory()->for($occurrence, 'occurrence')->create();
+
+    expect(fn () => $step->complete())->toThrow(ValidationException::class)
+        ->and($step->fresh()->isCompleted())->toBeFalse();
+});
+
 test('checking off one day does not affect another', function () {
     $routine = Routine::factory()->daily()->create();
     $step = RoutineStep::factory()->for($routine)->create();
 
-    $today = RoutineOccurrence::factory()->for($routine)->dueOn(now())->create();
-    $yesterday = RoutineOccurrence::factory()->for($routine)->dueOn(now()->subDay())->create();
+    $today = RoutineOccurrence::factory()->for($routine)->dueOn($routine->team->today())->create();
+    $yesterday = RoutineOccurrence::factory()->for($routine)->dueOn($routine->team->today()->subDay())->create();
 
     RoutineOccurrenceStep::factory()
         ->for($today, 'occurrence')

@@ -189,6 +189,37 @@ test('navigating changes the day and keeps completions apart', function () use (
         ->and($component->get('columns')[0]['completed'])->toBe(1);
 });
 
+test('a later day only lets a step ticked by mistake be unticked', function () use ($routineBoardUser) {
+    [$user, $team] = $routineBoardUser();
+    $routine = Routine::factory()->for($team)->daily()->household()->create(['starts_on' => now()->subMonth()]);
+    RoutineStep::factory()->for($routine)->create(['name' => 'Water plants', 'position' => 1]);
+    RoutineStep::factory()->for($routine)->create(['name' => 'Feed the cat', 'position' => 2]);
+    resolve(GenerateRoutineOccurrences::class)->forDate($team, $team->today()->addDay());
+    [$open, $ticked] = RoutineOccurrenceStep::query()->orderBy('id')->get()->all();
+    $ticked->update(['completed_at' => now(), 'completed_by' => $user->id]);
+
+    $component = Livewire::actingAs($user)->test('pages::kiosk.routines')->call('next');
+
+    expect($component->get('isLater'))->toBeTrue()
+        ->and(kioskCheckbox($component->html(), $open->id))->toContain('disabled')
+        ->and(kioskCheckbox($component->html(), $ticked->id))->not->toContain('disabled');
+
+    $component->call('setStepCompleted', $open->id, true)->assertHasErrors('completed');
+    $component->call('setStepCompleted', $ticked->id, false)->assertHasNoErrors();
+
+    expect($open->fresh()->isCompleted())->toBeFalse()
+        ->and($ticked->fresh()->isCompleted())->toBeFalse();
+});
+
+function kioskCheckbox(string $html, int $stepId): string
+{
+    preg_match('/<ui-checkbox[^>]*wire:key="routine-occurrence-step-' . $stepId . '"[^>]*>/', $html, $matches);
+
+    $tag = $matches[0] ?? throw new RuntimeException("No checkbox for step {$stepId}.");
+
+    return preg_replace('/\sclass="[^"]*"/', '', $tag);
+}
+
 test('a day with no routines shows the empty state', function () use ($routineBoardUser) {
     $this->travelTo(Date::parse('2026-08-11 12:00')); // Tuesday
     [$user, $team] = $routineBoardUser();

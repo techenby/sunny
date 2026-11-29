@@ -1375,12 +1375,6 @@ parameters:
 			path: app/Mcp/Tools/Routines/AddRoutineSteps.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\RoutineOccurrence\:\:\$due_on\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Mcp/Tools/Routines/CompleteRoutineStep.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\RoutineOccurrenceStep\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\RoutineOccurrenceStep\>\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1577,12 +1571,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Mcp/Tools/Routines/GetRoutine.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\RoutineOccurrence\:\:\$due_on\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Mcp/Tools/Routines/GetRoutineBoard.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$currentTeam\.$#'

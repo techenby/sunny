@@ -17,7 +17,7 @@ class RoutineOccurrenceFactory extends Factory
     {
         return [
             'routine_id' => Routine::factory(),
-            'due_on' => now()->toDateString(),
+            'due_on' => fn (array $attributes): string => Routine::query()->whereKey($attributes['routine_id'])->firstOrFail()->team->today()->toDateString(),
             'generated_at' => now(),
         ];
     }

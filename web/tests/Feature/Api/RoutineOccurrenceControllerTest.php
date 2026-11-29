@@ -117,6 +117,27 @@ test('update completes a step', function () {
         ->completed_by->toBe($user->id);
 });
 
+test('update refuses to complete a step for a later day but can still uncheck one', function () {
+    $user = User::factory()->create();
+    $routine = Routine::factory()->for($user->currentTeam)->create();
+    $occurrence = RoutineOccurrence::factory()->for($routine)->dueOn($user->currentTeam->today()->addDay())->create();
+    $open = RoutineOccurrenceStep::factory()->for($occurrence, 'occurrence')->for(RoutineStep::factory()->for($routine), 'step')->create();
+    $ticked = RoutineOccurrenceStep::factory()->for($occurrence, 'occurrence')->for(RoutineStep::factory()->for($routine), 'step')
+        ->create(['completed_at' => now(), 'completed_by' => $user->id]);
+
+    $this->actingAs($user)
+        ->patchJson(route('api.routine-occurrences.steps.update', [$user->currentTeam, $occurrence, $open]), ['completed' => true])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['completed' => 'This step is for a later day. Tick it off on the day.']);
+
+    $this->actingAs($user)
+        ->patchJson(route('api.routine-occurrences.steps.update', [$user->currentTeam, $occurrence, $ticked]), ['completed' => false])
+        ->assertOk();
+
+    expect($open->fresh()->isCompleted())->toBeFalse()
+        ->and($ticked->fresh()->isCompleted())->toBeFalse();
+});
+
 test('update keeps the original completion when a step is completed again', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();

@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property CarbonImmutable $due_on
+ */
 #[Fillable(['routine_id', 'due_on', 'generated_at'])]
 class RoutineOccurrence extends Model
 {
@@ -35,6 +38,11 @@ class RoutineOccurrence extends Model
                 ->select('position')
                 ->whereColumn('routine_steps.id', 'routine_occurrence_steps.routine_step_id'))
             ->orderBy('id');
+    }
+
+    public function isDueLater(): bool
+    {
+        return $this->due_on->toDateString() > $this->routine->team->today()->toDateString();
     }
 
     public function isComplete(): bool

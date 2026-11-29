@@ -57,6 +57,12 @@ new #[Layout('layouts::kiosk')] class extends Component
     }
 
     #[Computed]
+    public function isLater(): bool
+    {
+        return $this->date()->greaterThan($this->team->today());
+    }
+
+    #[Computed]
     public function heading(): string
     {
         return $this->isToday()
@@ -68,21 +74,21 @@ new #[Layout('layouts::kiosk')] class extends Component
     {
         $this->focusedDate = $this->date()->subDay()->toDateString();
 
-        unset($this->columns, $this->isToday, $this->heading);
+        unset($this->columns, $this->isToday, $this->isLater, $this->heading);
     }
 
     public function next(): void
     {
         $this->focusedDate = $this->date()->addDay()->toDateString();
 
-        unset($this->columns, $this->isToday, $this->heading);
+        unset($this->columns, $this->isToday, $this->isLater, $this->heading);
     }
 
     public function current(): void
     {
         $this->focusedDate = $this->team->today()->toDateString();
 
-        unset($this->columns, $this->isToday, $this->heading);
+        unset($this->columns, $this->isToday, $this->isLater, $this->heading);
     }
 
     #[Renderless]
