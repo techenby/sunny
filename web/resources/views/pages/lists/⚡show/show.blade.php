@@ -30,7 +30,7 @@
                 @foreach ($this->items as $item)
                     <li wire:key="item-{{ $item->id }}" class="group flex items-center gap-2">
                         @if ($editingItemId === $item->id)
-                            <form wire:submit="updateItem" wire:keydown.escape="cancelEdit" class="flex flex-1 items-start gap-2">
+                            <form wire:submit="updateItem" wire:keydown.escape="cancelEdit" class="flex flex-1 flex-col gap-2 sm:flex-row sm:items-start">
                                 <div class="flex-1 space-y-2">
                                     <flux:input
                                         wire:model="editingName"
@@ -39,6 +39,18 @@
                                     />
                                     <flux:error name="editingName" />
                                 </div>
+                                @if ($this->canEditLink($item))
+                                    <div class="flex-1 space-y-2">
+                                        <flux:input
+                                            wire:model="editingUrl"
+                                            type="url"
+                                            icon="link"
+                                            :placeholder="__('Link (optional)')"
+                                            :aria-label="__('Link')"
+                                        />
+                                        <flux:error name="editingUrl" />
+                                    </div>
+                                @endif
                                 <flux:button type="submit" variant="primary">{{ __('Save') }}</flux:button>
                                 <flux:button variant="ghost" wire:click="cancelEdit">{{ __('Cancel') }}</flux:button>
                             </form>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ChecklistType;
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,6 +19,8 @@ new class extends Component
     public ?int $editingItemId = null;
 
     public string $editingName = '';
+
+    public string $editingUrl = '';
 
     /** @return Collection<int, ChecklistItem> */
     #[Computed]
@@ -66,9 +69,12 @@ new class extends Component
     {
         $this->authorize('update', $this->checklist);
 
-        $this->editingName = $this->item($itemId)->name;
+        $item = $this->item($itemId);
+
+        $this->editingName = $item->name;
+        $this->editingUrl = (string) $item->url;
         $this->editingItemId = $itemId;
-        $this->resetValidation('editingName');
+        $this->resetValidation(['editingName', 'editingUrl']);
     }
 
     public function updateItem(): void
@@ -78,9 +84,20 @@ new class extends Component
         $item = $this->item((int) $this->editingItemId);
 
         $this->editingName = trim($this->editingName);
-        $this->validate(['editingName' => ['required', 'string', 'max:255']], attributes: ['editingName' => __('item name')]);
+        $this->editingUrl = trim($this->editingUrl);
 
-        $item->update(['name' => $this->editingName]);
+        $rules = ['editingName' => ['required', 'string', 'max:255']];
+
+        if ($this->canEditLink($item)) {
+            $rules['editingUrl'] = ['nullable', 'url:http,https', 'max:2048'];
+        }
+
+        $this->validate($rules, attributes: ['editingName' => __('item name'), 'editingUrl' => __('link')]);
+
+        $item->update([
+            'name' => $this->editingName,
+            ...($this->canEditLink($item) ? ['url' => $this->editingUrl ?: null] : []),
+        ]);
         $this->cancelEdit();
 
         unset($this->items);
@@ -88,8 +105,8 @@ new class extends Component
 
     public function cancelEdit(): void
     {
-        $this->reset('editingItemId', 'editingName');
-        $this->resetValidation('editingName');
+        $this->reset('editingItemId', 'editingName', 'editingUrl');
+        $this->resetValidation(['editingName', 'editingUrl']);
     }
 
     public function clearCompleted(): void
@@ -126,6 +143,11 @@ new class extends Component
         $this->item($itemId)->setCompleted($completed, Auth::user());
 
         unset($this->items);
+    }
+
+    public function canEditLink(ChecklistItem $item): bool
+    {
+        return $this->checklist->type === ChecklistType::Wishlist || filled($item->url);
     }
 
     private function item(int $itemId): ChecklistItem
