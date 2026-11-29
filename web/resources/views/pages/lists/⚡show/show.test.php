@@ -237,6 +237,87 @@ describe('crud and actions', function () {
         expect($untouched->fresh()->name)->toBe('Coffee');
     });
 
+    test('changes and removes a wish list item link', function () {
+        $user = User::factory()->create();
+        $list = Checklist::factory()->for($user->currentTeam)->wishlist()->create();
+        $item = ChecklistItem::factory()->for($list)->create(['name' => 'Headphones', 'url' => 'https://shop.example/old']);
+
+        $page = Livewire::actingAs($user)
+            ->test('pages::lists.show', ['checklist' => $list])
+            ->call('editItem', $item->id)
+            ->assertSet('editingUrl', 'https://shop.example/old')
+            ->set('editingUrl', '  https://shop.example/new  ')
+            ->call('updateItem')
+            ->assertHasNoErrors()
+            ->assertSeeHtml('href="https://shop.example/new"');
+
+        expect($item->fresh()->url)->toBe('https://shop.example/new');
+
+        $page->call('editItem', $item->id)
+            ->set('editingUrl', '')
+            ->call('updateItem')
+            ->assertHasNoErrors();
+
+        expect($item->fresh())
+            ->name->toBe('Headphones')
+            ->url->toBeNull();
+    });
+
+    test('adds a link to a wish list item that had none', function () {
+        $user = User::factory()->create();
+        $list = Checklist::factory()->for($user->currentTeam)->wishlist()->create();
+        $item = ChecklistItem::factory()->for($list)->create(['name' => 'Socks', 'url' => null]);
+
+        Livewire::actingAs($user)
+            ->test('pages::lists.show', ['checklist' => $list])
+            ->call('editItem', $item->id)
+            ->assertSeeHtml('placeholder="Link (optional)"')
+            ->set('editingUrl', 'https://shop.example/socks')
+            ->call('updateItem')
+            ->assertHasNoErrors();
+
+        expect($item->fresh()->url)->toBe('https://shop.example/socks');
+    });
+
+    test('an edited link must be an http or https url', function () {
+        $user = User::factory()->create();
+        $list = Checklist::factory()->for($user->currentTeam)->wishlist()->create();
+        $item = ChecklistItem::factory()->for($list)->create(['url' => 'https://shop.example/old']);
+
+        Livewire::actingAs($user)
+            ->test('pages::lists.show', ['checklist' => $list])
+            ->call('editItem', $item->id)
+            ->set('editingUrl', 'javascript:alert(1)')
+            ->call('updateItem')
+            ->assertHasErrors(['editingUrl' => 'url'])
+            ->assertSet('editingItemId', $item->id);
+
+        expect($item->fresh()->url)->toBe('https://shop.example/old');
+    });
+
+    test('other lists only offer the link field when the item already has a link', function () {
+        $user = User::factory()->create();
+        $list = Checklist::factory()->for($user->currentTeam)->create(['type' => ChecklistType::Shopping]);
+        $plain = ChecklistItem::factory()->for($list)->create(['name' => 'Coffee', 'url' => null]);
+        $linked = ChecklistItem::factory()->for($list)->create(['name' => 'Beans', 'url' => 'https://shop.example/beans']);
+
+        Livewire::actingAs($user)
+            ->test('pages::lists.show', ['checklist' => $list])
+            ->call('editItem', $plain->id)
+            ->assertDontSeeHtml('placeholder="Link (optional)"')
+            ->set('editingUrl', 'https://shop.example/sneaky')
+            ->call('updateItem')
+            ->assertHasNoErrors()
+            ->call('editItem', $linked->id)
+            ->assertSeeHtml('placeholder="Link (optional)"')
+            ->set('editingUrl', '')
+            ->call('updateItem')
+            ->assertHasNoErrors();
+
+        expect($plain->fresh()->url)->toBeNull()
+            ->and($linked->fresh()->url)->toBeNull();
+    });
+
     test('cancelling an edit keeps the original name', function () {
         $user = User::factory()->create();
         $list = Checklist::factory()->for($user->currentTeam)->create();
