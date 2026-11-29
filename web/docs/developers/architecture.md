@@ -1,6 +1,8 @@
 ---
 title: Architecture and Operations
 description: Understand SunnyHome's request surfaces, team scoping, background work, and integrations.
+group: Developer Guides
+icon: cpu-chip
 order: 2
 ---
 

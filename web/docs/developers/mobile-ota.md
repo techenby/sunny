@@ -1,6 +1,8 @@
 ---
 title: Mobile OTA Updates
 description: How the mobile app receives over-the-air updates from Bifrost, and how to ship one.
+group: Developer Guides
+icon: arrow-path
 order: 4
 ---
 

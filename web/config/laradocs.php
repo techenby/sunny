@@ -459,17 +459,18 @@ return [
     'ui' => [
         'theme' => env('LARADOCS_THEME', 'auto'),
         'preset' => env('LARADOCS_UI_PRESET', 'classic'),
-        'accent' => env('LARADOCS_ACCENT', '#FF2D20'),
+        'accent' => env('LARADOCS_ACCENT'),
         'content_width' => env('LARADOCS_CONTENT_WIDTH'),
+        'webfonts' => false,
         'fonts' => [
             'sans' => env('LARADOCS_FONT_SANS'),
             'mono' => env('LARADOCS_FONT_MONO'),
         ],
         'brand' => [
-            'title' => env('LARADOCS_TITLE', 'Documentation'),
-            'tagline' => env('LARADOCS_TAGLINE'),
-            'logo' => env('LARADOCS_LOGO'),
-            'favicon' => env('LARADOCS_FAVICON'),
+            'title' => env('LARADOCS_TITLE', 'SunnyHome'),
+            'tagline' => env('LARADOCS_TAGLINE', 'Docs'),
+            'logo' => env('LARADOCS_LOGO', '/icon.svg'),
+            'favicon' => env('LARADOCS_FAVICON', '/favicons/favicon.svg'),
         ],
 
         /*
@@ -479,13 +480,23 @@ return [
         |   LARADOCS_GITHUB_URL — adds a "GitHub" link to the header.
         */
         'header' => [
-            'links' => array_values(array_filter([
-                env('LARADOCS_GITHUB_URL') ? [
-                    'label' => 'GitHub',
-                    'url' => env('LARADOCS_GITHUB_URL'),
+            'links' => [
+                [
+                    'label' => 'Open SunnyHome',
+                    'url' => '/',
+                    'external' => false,
+                ],
+                [
+                    'label' => 'Suggest a feature',
+                    'url' => 'https://suggest.gg/techenby',
                     'external' => true,
-                ] : null,
-            ])),
+                ],
+                [
+                    'label' => 'GitHub',
+                    'url' => env('LARADOCS_GITHUB_URL', 'https://github.com/techenby/sunny'),
+                    'external' => true,
+                ],
+            ],
         ],
 
         /*
@@ -501,9 +512,12 @@ return [
         */
         'footer' => [
             'enabled' => (bool) env('LARADOCS_FOOTER', true),
-            'text' => env('LARADOCS_FOOTER_TEXT'),
+            'text' => env('LARADOCS_FOOTER_TEXT', 'SunnyHome — Your household, organized.'),
             'links' => [
-                // ['label' => 'Privacy', 'url' => '/privacy'],
+                ['label' => 'Privacy', 'url' => '/privacy'],
+                ['label' => 'Terms', 'url' => '/terms'],
+                ['label' => 'What it costs', 'url' => '/costs'],
+                ['label' => 'GitHub', 'url' => env('LARADOCS_GITHUB_URL', 'https://github.com/techenby/sunny'), 'external' => true],
             ],
         ],
 
@@ -517,7 +531,7 @@ return [
         |   LARADOCS_EDIT_URL=https://github.com/me/app/edit/main/docs/{file}
         */
         'edit' => [
-            'url' => env('LARADOCS_EDIT_URL'),
+            'url' => env('LARADOCS_EDIT_URL', 'https://github.com/techenby/sunny/edit/main/web/docs/{file}'),
         ],
 
         /*
@@ -891,7 +905,8 @@ return [
     */
 
     'macros' => [
-        // 'alert' => 'laradocs::macros.alert',
+        'cards' => 'laradocs.macros.cards',
+        'card' => 'laradocs.macros.card',
     ],
 
     /*

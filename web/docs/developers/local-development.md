@@ -1,6 +1,8 @@
 ---
 title: Local Development
 description: Set up SunnyHome locally and run its development and quality tools.
+group: Developer Guides
+icon: wrench-screwdriver
 order: 1
 ---
 

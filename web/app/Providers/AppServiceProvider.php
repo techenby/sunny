@@ -9,10 +9,12 @@ use App\Http\Middleware\RestrictKioskSession;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laradocs\Icons\IconRegistry;
 use Laravel\Head\Enums\ImageType;
 use Laravel\Head\Enums\OgType;
 use Laravel\Head\Enums\TwitterCard;
@@ -20,6 +22,7 @@ use Laravel\Head\Facades\Head;
 use Laravel\Head\HeadBuilder;
 use Laravel\Passport\Passport;
 use Livewire\Livewire;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,6 +37,22 @@ class AppServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([EnsureEmailIsVerified::class, EnsureTeamMembership::class, RestrictKioskSession::class]);
         $this->configureHead();
         $this->configurePassport();
+        $this->configureLaradocs();
+    }
+
+    protected function configureLaradocs(): void
+    {
+        $this->app->make(IconRegistry::class)->register('heroicons', fn (string $name, string $variant): string => once(function () use ($name, $variant): string {
+            if (! preg_match('/^[a-z0-9-]+$/', $name)) {
+                return '';
+            }
+
+            try {
+                return Blade::render('<flux:icon :$name :$variant />', ['name' => $name, 'variant' => $variant]);
+            } catch (Throwable) {
+                return '';
+            }
+        }));
     }
 
     protected function configureHead(): void

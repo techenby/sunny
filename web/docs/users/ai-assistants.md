@@ -1,7 +1,10 @@
 ---
 title: Connect an AI Assistant
 description: Let Claude, ChatGPT, or another AI assistant use SunnyHome for you.
-order: 6
+group: User Guides
+icon: sparkles
+order: 10
+tags: [ai, integrations]
 ---
 
 # Connect an AI Assistant

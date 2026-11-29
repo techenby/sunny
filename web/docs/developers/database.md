@@ -1,6 +1,8 @@
 ---
 title: Database ERD
 description: Review SunnyHome's tables and how they relate to each other.
+group: Developer Guides
+icon: circle-stack
 order: 6
 ---
 

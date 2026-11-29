@@ -1,6 +1,8 @@
 ---
-title: Developer Guides
+title: Overview
 description: Technical reference and integration guides for SunnyHome.
+group: Developer Guides
+icon: code-bracket
 order: 2
 ---
 
