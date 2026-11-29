@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Teams\TransferTeamOwnership;
 use App\Actions\Teams\UpdateTeam;
 use App\Actions\Teams\UpdateTeamMemberRole;
 use App\Enums\TeamRole;
@@ -8,7 +9,6 @@ use App\Rules\TeamName;
 use App\Data\TeamPermissions;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -72,22 +72,11 @@ new class extends Component
         Flux::toast(variant: 'success', text: __('Member role updated.'));
     }
 
-    public function transferOwnership(int $userId): void
+    public function transferOwnership(TransferTeamOwnership $transferTeamOwnership, int $userId): void
     {
         abort_unless($this->canTransferOwnership, 403);
 
-        DB::transaction(function () use ($userId): void {
-            $this->teamModel->memberships()
-                ->where('user_id', $userId)
-                ->where('role', '!=', TeamRole::Owner)
-                ->firstOrFail()
-                ->update(['role' => TeamRole::Owner]);
-
-            $this->teamModel->memberships()
-                ->where('user_id', Auth::id())
-                ->firstOrFail()
-                ->update(['role' => TeamRole::Admin]);
-        });
+        $transferTeamOwnership->handle($this->teamModel, Auth::user(), $userId);
 
         unset($this->permissions, $this->canTransferOwnership);
 

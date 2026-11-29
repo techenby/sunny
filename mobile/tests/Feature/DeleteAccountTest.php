@@ -72,7 +72,7 @@ it('keeps the account and its data when Sunny refuses', function (int $status, a
     'server error' => [500, [], 'The server is unavailable right now. Your account was not deleted.'],
 ]);
 
-it('opens the team screen for a shared team that blocks deletion', function (): void {
+it('opens the team’s settings on the website for a shared team that blocks deletion', function (): void {
     Team::create(['id' => 2, 'server' => SunnyStore::server(), 'name' => 'Lake Cabin', 'slug' => 'lake-cabin']);
     Saloon::fake([DeleteAccountRequest::class => MockResponse::make([
         'message' => 'Other people still use Lake Cabin.',
@@ -88,10 +88,10 @@ it('opens the team screen for a shared team that blocks deletion', function (): 
         ->assertSee('Open Lake Cabin settings')
         ->assertAccessible()
         ->tap('delete-account-team-lake-cabin')
-        ->assertNavigatedTo('/preferences/team');
+        ->assertNoNavigation();
 
-    expect(app(SunnyTeam::class)->current()->id)->toBe(2);
-    Native::fakeBridge()->assertNotCalled('Browser.OpenInApp');
+    expect(app(SunnyTeam::class)->current()->id)->not->toBe(2);
+    Native::fakeBridge()->assertCalled('Browser.OpenInApp', fn (array $params): bool => $params['url'] === app(SunnyConnector::class)->siteUrl().'/settings/teams/lake-cabin');
 });
 
 it('opens the team’s settings on the website when the team isn’t on the phone yet', function (): void {
