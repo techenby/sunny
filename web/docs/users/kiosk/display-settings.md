@@ -59,6 +59,10 @@ Open **Kiosk → Settings** and select **Save** after making changes.
   - **Filled** fills the entire card with the feed color and adjusts text
     contrast automatically.
 
+![The same kiosk events in the Stripe, Tinted, and Filled event styles, from left to right.](/images/kiosk/display-settings/kiosk-event-styles.png)
+
+From left to right: **Stripe**, **Tinted**, and **Filled**.
+
 ### Rotation
 
 If your tablet or wall display ignores browser or operating-system orientation
@@ -93,6 +97,10 @@ every 30 minutes.
   pure black background between the **Starts** and **Ends** times you set
   (defaults to `22:00` to `06:00`).
 
+![The kiosk screensaver with a clock, the date, and the next event, beside the dim red night mode clock.](/images/kiosk/display-settings/kiosk-screensaver-and-night-mode.png)
+
+The screensaver (left) and night mode (right).
+
 ### Paired displays
 
 At the bottom of **Kiosk → Settings**, **Paired displays** lists every device
@@ -116,6 +124,8 @@ On the display, select **Calendar** in the kiosk sidebar:
   header listing the affected feeds. See
   [Calendar Feeds](/docs/users/kiosk/calendar-feeds) to troubleshoot or update
   the feed URL.
+
+![The kiosk week view with the feed filter open, a pending invitation with a dashed edge on Thursday, and a declined event crossed out on Wednesday.](/images/kiosk/display-settings/kiosk-calendar-invitations.png)
 
 > [!NOTE]
 > The **Meals** item in the kiosk sidebar is a placeholder for upcoming meal
