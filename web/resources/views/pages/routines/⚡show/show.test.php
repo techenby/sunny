@@ -316,7 +316,7 @@ describe('details', function () {
         $unfinished = RoutineOccurrence::factory()->for($routine)->create();
         RoutineOccurrenceStep::factory()->for($unfinished, 'occurrence')->completed()->create();
         RoutineOccurrenceStep::factory()->for($unfinished, 'occurrence')->create();
-        RoutineOccurrence::factory()->for($routine)->dueOn(now()->subDay())->create();
+        RoutineOccurrence::factory()->for($routine)->dueOn($routine->team->today()->subDay())->create();
 
         Livewire::actingAs($user)
             ->test('pages::routines.show', ['routine' => $routine])
