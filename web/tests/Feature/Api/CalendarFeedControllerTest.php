@@ -68,6 +68,22 @@ test('store creates a calendar feed and returns it', function () {
     ]);
 });
 
+test('store saves a webcal link as https', function (string $url) {
+    Storage::fake();
+    Http::fake(['https://example.com/*' => Http::response(file_get_contents(base_path('tests/Fixtures/ics/events.ics')))]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson(route('api.calendar-feeds.store', $user->currentTeam), [
+            'name' => 'Family',
+            'url' => $url,
+            'color' => CalendarColor::Green->value,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.url', 'https://example.com/family.ics');
+})->with(['webcal://example.com/family.ics', 'WEBCALS://example.com/family.ics']);
+
 test('store returns the existing calendar feed when a client uuid is retried', function () {
     Storage::fake();
     Http::fake(['https://example.com/*' => Http::response(file_get_contents(base_path('tests/Fixtures/ics/events.ics')))]);
@@ -121,7 +137,7 @@ test('store validates the calendar feed', function () {
 
     $this->actingAs($user)
         ->postJson(route('api.calendar-feeds.store', $user->currentTeam), [
-            'url' => 'webcal://example.com/family.ics',
+            'url' => 'ftp://example.com/family.ics',
             'color' => '#000000',
         ])
         ->assertUnprocessable()
@@ -196,6 +212,19 @@ test('update modifies a calendar feed', function () {
     expect($feed->fresh())
         ->name->toBe('School')
         ->color->toBe(CalendarColor::Purple);
+});
+
+test('update saves a webcal link as https', function () {
+    Storage::fake();
+    Http::fake(['https://example.com/*' => Http::response(file_get_contents(base_path('tests/Fixtures/ics/events.ics')))]);
+
+    $user = User::factory()->create();
+    $feed = CalendarFeed::factory()->for($user->currentTeam)->create();
+
+    $this->actingAs($user)
+        ->patchJson(route('api.calendar-feeds.update', [$user->currentTeam, $feed]), ['url' => 'webcal://example.com/new.ics'])
+        ->assertOk()
+        ->assertJsonPath('data.url', 'https://example.com/new.ics');
 });
 
 test('update clears the failing status when the url changes', function () {

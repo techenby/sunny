@@ -58,6 +58,24 @@ test('can add a calendar feed', function () {
     ]);
 });
 
+test('saves a pasted webcal link as https', function () {
+    Storage::fake();
+    Http::fake(['https://example.com/*' => Http::response(file_get_contents(base_path('tests/Fixtures/ics/events.ics')))]);
+
+    $team = Team::factory()->create();
+    $user = User::factory()->memberOf($team)->create();
+
+    Livewire::actingAs($user)
+        ->test('pages::kiosk.configure.calendar')
+        ->set('form.name', 'School')
+        ->set('form.url', ' webcal://example.com/school.ics ')
+        ->set('form.color', CalendarColor::Green->value)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($team->calendarFeeds()->sole()->url)->toBe('https://example.com/school.ics');
+});
+
 test('can edit a team calendar feed', function () {
     Storage::fake();
     Http::fake(['https://example.com/american.ics' => Http::response(file_get_contents(base_path('tests/Fixtures/ics/events.ics')))]);

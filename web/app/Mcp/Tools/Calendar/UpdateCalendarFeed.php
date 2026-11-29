@@ -6,6 +6,7 @@ namespace App\Mcp\Tools\Calendar;
 
 use App\Actions\Kiosk\UpdateFeed;
 use App\Enums\CalendarColor;
+use App\Models\CalendarFeed;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
@@ -22,6 +23,10 @@ class UpdateCalendarFeed extends Tool
 {
     public function handle(Request $request, UpdateFeed $updateFeed): Response
     {
+        if ($request->get('url') !== null) {
+            $request->merge(['url' => CalendarFeed::httpsUrl($request->get('url'))]);
+        }
+
         $validated = $request->validate([
             'id' => ['required', 'integer'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
@@ -31,7 +36,7 @@ class UpdateCalendarFeed extends Tool
             'name.required' => 'The name cannot be blank. Leave it out to keep the current name.',
             'url.required' => 'The url cannot be blank. Leave it out to keep the current URL.',
             'color.required' => 'The color cannot be blank. Leave it out to keep the current color.',
-            'url.url' => 'The url must be a valid http or https URL pointing to an ICS calendar file.',
+            'url.url' => 'The url must be a valid http, https, webcal or webcals URL pointing to an ICS calendar file.',
             'color.enum' => 'The color must be one of: ' . collect(CalendarColor::cases())->map(fn (CalendarColor $color): string => "{$color->value} ({$color->name})")->implode(', ') . '.',
         ]);
 
@@ -63,7 +68,7 @@ class UpdateCalendarFeed extends Tool
                 ->max(255)
                 ->description('A new display name for the calendar feed.'),
             'url' => $schema->string()
-                ->description('A new http(s) URL of the ICS (iCalendar) file for this feed.'),
+                ->description('A new http(s), webcal or webcals URL of the ICS (iCalendar) file for this feed. A webcal or webcals link is saved as https.'),
             'color' => $schema->string()
                 ->enum(array_column(CalendarColor::cases(), 'value'))
                 ->description('A new display color for this feed\'s events. One of: ' . collect(CalendarColor::cases())->map(fn (CalendarColor $color): string => "{$color->value} ({$color->name})")->implode(', ') . '.'),

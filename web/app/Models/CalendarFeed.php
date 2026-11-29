@@ -38,6 +38,11 @@ class CalendarFeed extends Model
         });
     }
 
+    public static function httpsUrl(mixed $url): mixed
+    {
+        return is_string($url) ? preg_replace('~^webcals?://~i', 'https://', trim($url)) : $url;
+    }
+
     /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {

@@ -22,12 +22,16 @@ class CreateCalendarFeed extends Tool
 {
     public function handle(Request $request, CreateFeed $createFeed): Response
     {
+        if ($request->get('url') !== null) {
+            $request->merge(['url' => CalendarFeed::httpsUrl($request->get('url'))]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'url' => ['required', 'string', 'url:http,https', 'max:2048'],
             'color' => ['required', Rule::enum(CalendarColor::class)],
         ], [
-            'url.url' => 'The url must be a valid http or https URL pointing to an ICS calendar file.',
+            'url.url' => 'The url must be a valid http, https, webcal or webcals URL pointing to an ICS calendar file.',
             'color.enum' => 'The color must be one of: ' . collect(CalendarColor::cases())->map(fn (CalendarColor $color): string => "{$color->value} ({$color->name})")->implode(', ') . '.',
         ]);
 
@@ -49,7 +53,7 @@ class CreateCalendarFeed extends Tool
                 ->description('A display name for the calendar feed, for example "Family" or "Work".')
                 ->required(),
             'url' => $schema->string()
-                ->description('The http(s) URL of the ICS (iCalendar) file for this feed.')
+                ->description('The http(s), webcal or webcals URL of the ICS (iCalendar) file for this feed. A webcal or webcals link is saved as https.')
                 ->required(),
             'color' => $schema->string()
                 ->enum(array_column(CalendarColor::cases(), 'value'))

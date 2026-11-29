@@ -35,6 +35,23 @@ test('it creates a calendar feed for the current team', function () {
     expect($feed->isFailing())->toBeFalse();
 });
 
+test('it saves a webcal link as https', function () {
+    Storage::fake();
+    Http::fake(['https://example.com/crew.ics' => Http::response(file_get_contents(base_path('tests/Fixtures/ics/events.ics')))]);
+
+    $user = User::factory()->create();
+
+    SunnyTestServer::actingAs($user)
+        ->tool(CreateCalendarFeed::class, [
+            'name' => 'Crew Calendar',
+            'url' => 'webcal://example.com/crew.ics',
+            'color' => CalendarColor::Green->value,
+        ])
+        ->assertOk();
+
+    expect($user->currentTeam->calendarFeeds()->sole()->url)->toBe('https://example.com/crew.ics');
+});
+
 test('it requires a name, url, and color', function () {
     $user = User::factory()->create();
 
@@ -66,5 +83,5 @@ test('it rejects an invalid url', function () {
             'url' => 'not-a-url',
             'color' => CalendarColor::Blue->value,
         ])
-        ->assertHasErrors(['The url must be a valid http or https URL pointing to an ICS calendar file.']);
+        ->assertHasErrors(['The url must be a valid http, https, webcal or webcals URL pointing to an ICS calendar file.']);
 });
