@@ -105,8 +105,16 @@ class RecipeForm extends Form
             'instructions' => ['nullable', 'string', 'max:' . RecipeLinesRule::MAX_CHARACTERS],
             'notes' => ['nullable', 'string', 'max:20000'],
             'nutrition' => ['nullable', 'string', 'max:5000'],
-            'photo' => ['nullable', 'image', 'max:5120', CreateThumbnail::DIMENSIONS_RULE],
+            'photo' => ['nullable', 'image', 'max:' . CreateThumbnail::MAX_KILOBYTES, CreateThumbnail::DIMENSIONS_RULE],
             'parent_id' => ['nullable', 'integer', 'exists:recipes,id'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    protected function messages(): array
+    {
+        return [
+            'photo.max' => __('The photo can be up to :size MB.', ['size' => CreateThumbnail::MAX_KILOBYTES / 1024]),
         ];
     }
 }

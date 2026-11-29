@@ -803,6 +803,30 @@ describe('can manage item photos', function () {
         expect(Item::where('name', 'Guitar')->first()->photos)->toBeEmpty();
     });
 
+    test('the item form takes a photo up to 10 MB and refuses a larger one', function () {
+        Storage::fake();
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test('pages::inventory.index')
+            ->set('form.name', 'Amp')
+            ->set('form.type', ItemType::Item->value)
+            ->set('form.photo', UploadedFile::fake()->image('amp.jpg')->size(10_241))
+            ->call('save')
+            ->assertHasErrors(['form.photo' => 'The photo can be up to 10 MB.']);
+
+        Livewire::actingAs($user)
+            ->test('pages::inventory.index')
+            ->set('form.name', 'Guitar')
+            ->set('form.type', ItemType::Item->value)
+            ->set('form.photo', UploadedFile::fake()->image('guitar.jpg')->size(8_000))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect(Item::where('name', 'Guitar')->sole()->photos)->toHaveCount(1)
+            ->and(Item::where('name', 'Amp')->exists())->toBeFalse();
+    });
+
     test('photo validation rejects non-image files', function () {
         $user = User::factory()->create();
         $file = UploadedFile::fake()->create('document.pdf', 100, 'application/pdf');

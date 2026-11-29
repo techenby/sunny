@@ -38,7 +38,7 @@ class StoreRecipeRequest extends FormRequest
             'nutrition' => ['nullable', 'string', 'max:5000'],
             'tags' => ['nullable', 'array', 'list', 'max:50'],
             'tags.*' => ['string', 'max:255'],
-            'photo' => ['nullable', 'image', 'max:10240', CreateThumbnail::DIMENSIONS_RULE],
+            'photo' => ['nullable', 'image', 'max:' . CreateThumbnail::MAX_KILOBYTES, CreateThumbnail::DIMENSIONS_RULE],
             'remove_photo' => ['sometimes', 'boolean'],
             'client_uuid' => ['nullable', 'uuid'],
             'parent_id' => ['nullable', 'integer', Rule::exists('recipes', 'id')->where('team_id', $this->route('team')->id)],

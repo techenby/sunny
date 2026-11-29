@@ -145,6 +145,28 @@ test('can upload a photo to a recipe', function () {
     Storage::assertExists("teams/{$user->current_team_id}/recipes/chocolate-cake.png");
 });
 
+test('takes a photo up to 10 MB and refuses a larger one', function () {
+    Storage::fake();
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)
+        ->test('pages::recipes.create')
+        ->set('form.name', 'Too Big Cake')
+        ->set('form.photo', UploadedFile::fake()->image('big.jpg')->size(10_241))
+        ->call('save')
+        ->assertHasErrors(['form.photo' => 'The photo can be up to 10 MB.']);
+
+    Livewire::actingAs($user)
+        ->test('pages::recipes.create')
+        ->set('form.name', 'Chocolate Cake')
+        ->set('form.photo', UploadedFile::fake()->image('cake.jpg')->size(8_000))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Recipe::firstWhere('name', 'Chocolate Cake')->photo_path)->not->toBeNull()
+        ->and(Recipe::firstWhere('name', 'Too Big Cake'))->toBeNull();
+});
+
 test('rejects non-image file uploads', function () {
     Storage::fake();
 
