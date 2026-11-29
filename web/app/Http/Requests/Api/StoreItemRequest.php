@@ -31,7 +31,7 @@ class StoreItemRequest extends FormRequest
             'type' => ['required', new Enum(ItemType::class)],
             'parent_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('team_id', $this->route('team')->id)],
             'metadata' => ['nullable', 'bail', 'array', new ItemMetadata],
-            'photo' => ['nullable', 'image', 'max:10240', CreateThumbnail::DIMENSIONS_RULE],
+            'photo' => ['nullable', 'image', 'max:' . CreateThumbnail::MAX_KILOBYTES, CreateThumbnail::DIMENSIONS_RULE],
             'client_uuid' => ['nullable', 'uuid'],
         ];
     }

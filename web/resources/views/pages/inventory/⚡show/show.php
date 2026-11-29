@@ -159,9 +159,10 @@ new class extends Component
 
         $this->validate([
             'newPhotos' => ['array', 'max:' . max(0, $remaining)],
-            'newPhotos.*' => ['image', 'max:10240', CreateThumbnail::DIMENSIONS_RULE],
+            'newPhotos.*' => ['image', 'max:' . CreateThumbnail::MAX_KILOBYTES, CreateThumbnail::DIMENSIONS_RULE],
         ], [
             'newPhotos.max' => __('An item can have up to :count photos.', ['count' => ItemPhoto::MAX_PER_ITEM]),
+            'newPhotos.*.max' => __('The photo can be up to :size MB.', ['size' => CreateThumbnail::MAX_KILOBYTES / 1024]),
         ]);
 
         try {

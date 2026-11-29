@@ -27,7 +27,7 @@ class StoreItemPhotoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'photo' => ['required', 'image', 'max:10240', CreateThumbnail::DIMENSIONS_RULE],
+            'photo' => ['required', 'image', 'max:' . CreateThumbnail::MAX_KILOBYTES, CreateThumbnail::DIMENSIONS_RULE],
             'position' => ['nullable', 'integer', 'min:0'],
             'client_uuid' => ['nullable', 'uuid'],
         ];

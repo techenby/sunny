@@ -92,7 +92,7 @@ class ItemForm extends Form
             'metadata' => ['nullable', 'array', 'max:' . ItemMetadata::MAX_DETAILS],
             'metadata.*.key' => ['nullable', 'string', 'max:' . ItemMetadata::MAX_LENGTH, 'distinct'],
             'metadata.*.value' => ['required_with:metadata.*.key', 'nullable', 'string', 'max:' . ItemMetadata::MAX_LENGTH],
-            'photo' => ['nullable', 'image', 'max:5120', CreateThumbnail::DIMENSIONS_RULE],
+            'photo' => ['nullable', 'image', 'max:' . CreateThumbnail::MAX_KILOBYTES, CreateThumbnail::DIMENSIONS_RULE],
         ];
     }
 
@@ -102,6 +102,7 @@ class ItemForm extends Form
         return [
             'parent_id.exists' => __('That place isn’t in this team.'),
             'parent_id.not_in' => __('An item can’t go inside itself or inside something it holds.'),
+            'photo.max' => __('The photo can be up to :size MB.', ['size' => CreateThumbnail::MAX_KILOBYTES / 1024]),
         ];
     }
 }

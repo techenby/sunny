@@ -494,6 +494,19 @@ describe('can manage item photos', function () {
             ->assertDontSee('Make primary');
     });
 
+    test('refuses a photo over 10 MB with a plain message', function () {
+        Storage::fake();
+        $user = User::factory()->create();
+        $item = Item::factory()->for($user->currentTeam)->create(['name' => 'Guitar']);
+
+        Livewire::actingAs($user)
+            ->test('pages::inventory.show', ['item' => $item])
+            ->set('newPhotos', [UploadedFile::fake()->image('huge.jpg')->size(10_241)])
+            ->assertHasErrors(['newPhotos.0' => 'The photo can be up to 10 MB.']);
+
+        expect($item->photos()->count())->toBe(0);
+    });
+
     test('can add several photos at once', function () {
         Storage::fake();
         $user = User::factory()->create();

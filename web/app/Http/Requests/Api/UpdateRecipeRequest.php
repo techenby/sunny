@@ -37,7 +37,7 @@ class UpdateRecipeRequest extends FormRequest
             'nutrition' => ['nullable', 'string', 'max:5000'],
             'tags' => ['nullable', 'array', 'list', 'max:50'],
             'tags.*' => ['string', 'max:255'],
-            'photo' => ['nullable', 'image', 'max:10240', CreateThumbnail::DIMENSIONS_RULE],
+            'photo' => ['nullable', 'image', 'max:' . CreateThumbnail::MAX_KILOBYTES, CreateThumbnail::DIMENSIONS_RULE],
         ];
     }
 }

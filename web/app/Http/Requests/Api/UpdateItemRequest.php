@@ -32,7 +32,7 @@ class UpdateItemRequest extends FormRequest
             'type' => ['sometimes', 'required', new Enum(ItemType::class)],
             'parent_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('team_id', $this->route('team')->id)],
             'metadata' => ['nullable', 'bail', 'array', new ItemMetadata],
-            'photo' => ['nullable', 'image', 'max:10240', CreateThumbnail::DIMENSIONS_RULE],
+            'photo' => ['nullable', 'image', 'max:' . CreateThumbnail::MAX_KILOBYTES, CreateThumbnail::DIMENSIONS_RULE],
             'photo_order' => ['sometimes', 'array', 'max:' . ItemPhoto::MAX_PER_ITEM],
             'photo_order.*' => ['integer'],
         ];
