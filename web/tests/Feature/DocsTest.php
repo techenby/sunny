@@ -52,7 +52,7 @@ test('renders content tabs on multi-platform and provider guides', function () {
 });
 
 test('resolves Flux heroicons and rejects invalid icon names', function () {
-    $icons = app(IconRegistry::class);
+    $icons = resolve(IconRegistry::class);
 
     expect($icons->render('sun'))->toContain('<svg')
         ->and($icons->render('sun', 'solid'))->toContain('<svg')
