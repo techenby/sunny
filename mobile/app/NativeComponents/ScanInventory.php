@@ -13,6 +13,7 @@ use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Icons\Android;
 use App\Icons\Ios;
 use App\Models\ScanDraft;
+use App\Support\NameSuggestions;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -52,7 +53,7 @@ class ScanInventory extends Component
     protected const RETAKE_PREFIX = 'retake-';
 
     /** Why the on-device model can't run here, or null when it can. */
-    public ?string $unavailableReason = null;
+    public bool $suggestsNames = false;
 
     public string $batch = '';
 
@@ -71,7 +72,7 @@ class ScanInventory extends Component
     {
         $this->initializeTeam();
 
-        $this->unavailableReason = ItemScanner::availability()['reason'];
+        $this->suggestsNames = app(NameSuggestions::class)->enabled();
 
         $this->restoreDraft();
 
@@ -84,7 +85,7 @@ class ScanInventory extends Component
     #[Computed]
     public function canIdentify(): bool
     {
-        return $this->unavailableReason === null;
+        return $this->suggestsNames;
     }
 
     #[Computed]

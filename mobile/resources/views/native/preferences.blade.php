@@ -121,20 +121,37 @@
             />
         </column>
 
-        @if ($canShareCrashReports)
+        @if ($canSuggestNames || $canShareCrashReports)
             <column class="w-full gap-2">
                 <x-ui.subheading class="px-1">Privacy</x-ui.subheading>
                 <column class="{{ Card::classes() }} w-full">
-                    <x-ui.row
-                        ref="crash-reports"
-                        headline="Share crash reports"
-                        :ios="Ios::Ladybug"
-                        :android="Android::BugReport"
-                        :toggle="['value' => $shareCrashReports, 'change' => 'setCrashReports']"
-                        last
-                    />
+                    @if ($canSuggestNames)
+                        <x-ui.row
+                            ref="name-suggestions"
+                            headline="Suggest names from photos"
+                            :ios="Ios::Sparkles"
+                            :android="Android::AutoAwesome"
+                            :toggle="['value' => $suggestNames, 'change' => 'setNameSuggestions']"
+                            :last="! $canShareCrashReports"
+                        />
+                    @endif
+                    @if ($canShareCrashReports)
+                        <x-ui.row
+                            ref="crash-reports"
+                            headline="Share crash reports"
+                            :ios="Ios::Ladybug"
+                            :android="Android::BugReport"
+                            :toggle="['value' => $shareCrashReports, 'change' => 'setCrashReports']"
+                            last
+                        />
+                    @endif
                 </column>
-                <x-ui.text size="sm" class="px-1">Sends error details and information about your device to NativeWatch so we can fix problems. Off unless you turn it on.</x-ui.text>
+                @if ($canSuggestNames)
+                    <x-ui.text ref="name-suggestions-help" size="sm" class="px-1">Name suggestions in Bulk add use Apple Intelligence on this iPhone. Photos stay on this iPhone for identification. Off unless you turn it on.</x-ui.text>
+                @endif
+                @if ($canShareCrashReports)
+                    <x-ui.text size="sm" class="px-1">{{ $canSuggestNames ? 'Crash reports send' : 'Sends' }} error details and information about your device to NativeWatch so we can fix problems. Off unless you turn it on.</x-ui.text>
+                @endif
             </column>
         @endif
 
