@@ -36,7 +36,7 @@
             <x-ui.button
                 ref="delete-account-team-{{ $slug }}"
                 variant="secondary"
-                a11y-hint="Opens the team’s settings"
+                a11y-hint="Opens the team’s settings on the website, where you can hand it to someone else"
                 class="w-full"
                 tap="openTeamSettings('{{ $slug }}')"
             >
