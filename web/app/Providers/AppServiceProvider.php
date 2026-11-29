@@ -9,10 +9,12 @@ use App\Http\Middleware\RestrictKioskSession;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\View\ViewException;
 use Laradocs\Icons\IconRegistry;
 use Laravel\Head\Enums\ImageType;
 use Laravel\Head\Enums\OgType;
@@ -45,25 +47,11 @@ class AppServiceProvider extends ServiceProvider
                 return '';
             }
 
-            $path = base_path("vendor/livewire/flux/stubs/resources/views/flux/icon/{$name}.blade.php");
-
-            if (! is_file($path)) {
+            try {
+                return Blade::render('<flux:icon :$name :$variant />', ['name' => $name, 'variant' => $variant]);
+            } catch (ViewException) {
                 return '';
             }
-
-            $contents = file_get_contents($path);
-
-            if ($contents === false) {
-                return '';
-            }
-
-            $pattern = '/case\s*\(\'' . preg_quote($variant, '/') . '\'\):\s*\?>\s*(<svg\b.*?<\/svg>)/s';
-
-            if (! preg_match($pattern, $contents, $matches)) {
-                return '';
-            }
-
-            return (string) preg_replace('/\s*\{\{\s*\$attributes[^}]*\}\}/', '', $matches[1]);
         }));
     }
 
