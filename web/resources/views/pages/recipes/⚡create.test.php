@@ -145,16 +145,9 @@ test('can upload a photo to a recipe', function () {
     Storage::assertExists("teams/{$user->current_team_id}/recipes/chocolate-cake.png");
 });
 
-test('takes a photo up to 10 MB and refuses a larger one', function () {
+test('takes a photo up to 10 MB', function () {
     Storage::fake();
     $user = User::factory()->create();
-
-    Livewire::actingAs($user)
-        ->test('pages::recipes.create')
-        ->set('form.name', 'Too Big Cake')
-        ->set('form.photo', UploadedFile::fake()->image('big.jpg')->size(10_241))
-        ->call('save')
-        ->assertHasErrors(['form.photo' => 'The photo can be up to 10 MB.']);
 
     Livewire::actingAs($user)
         ->test('pages::recipes.create')
@@ -163,8 +156,7 @@ test('takes a photo up to 10 MB and refuses a larger one', function () {
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(Recipe::firstWhere('name', 'Chocolate Cake')->photo_path)->not->toBeNull()
-        ->and(Recipe::firstWhere('name', 'Too Big Cake'))->toBeNull();
+    expect(Recipe::firstWhere('name', 'Chocolate Cake')->photo_path)->not->toBeNull();
 });
 
 test('rejects non-image file uploads', function () {
@@ -180,7 +172,7 @@ test('rejects non-image file uploads', function () {
         ->assertHasErrors(['form.photo']);
 });
 
-test('rejects photo exceeding 5MB', function () {
+test('rejects photo exceeding 10 MB', function () {
     Storage::fake();
 
     $user = User::factory()->create();
@@ -188,9 +180,11 @@ test('rejects photo exceeding 5MB', function () {
     Livewire::actingAs($user)
         ->test('pages::recipes.create')
         ->set('form.name', 'Chocolate Cake')
-        ->set('form.photo', UploadedFile::fake()->image('large.png')->size(6000))
+        ->set('form.photo', UploadedFile::fake()->image('large.png')->size(10_241))
         ->call('save')
-        ->assertHasErrors(['form.photo']);
+        ->assertHasErrors(['form.photo' => 'The photo can be up to 10 MB.']);
+
+    expect(Recipe::count())->toBe(0);
 });
 
 test('can remove a temporary uploaded photo', function () {

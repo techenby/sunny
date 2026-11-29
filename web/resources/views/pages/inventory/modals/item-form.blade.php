@@ -27,7 +27,7 @@
                 <flux:label>{{ __('Photo (optional)') }}</flux:label>
 
                 <flux:file-upload wire:model="form.photo">
-                    <flux:file-upload.dropzone :heading="__('Drop photo here or click to browse')" :text="__('JPG, PNG up to 5MB. Add more photos from its page.')" inline />
+                    <flux:file-upload.dropzone :heading="__('Drop photo here or click to browse')" :text="__('JPG, PNG up to 10 MB. Add more photos from its page.')" inline />
                 </flux:file-upload>
 
                 @if ($form->photo)
