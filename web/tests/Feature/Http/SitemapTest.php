@@ -9,7 +9,8 @@ test('lists the public pages in the sitemap', function () {
         ->assertSee('<loc>' . route('costs') . '</loc>', false)
         ->assertSee('<loc>' . route('privacy') . '</loc>', false)
         ->assertSee('<loc>' . route('terms') . '</loc>', false)
-        ->assertSee('<loc>' . route('delete-account') . '</loc>', false);
+        ->assertSee('<loc>' . route('delete-account') . '</loc>', false)
+        ->assertSee('<loc>' . route('alternatives.show', 'maple') . '</loc>', false);
 });
 
 test('robots.txt points crawlers at the sitemaps', function () {
