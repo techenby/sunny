@@ -25,13 +25,13 @@ Route::view('/', 'welcome')->name('home')->withHead(schema: [
         ->author(Schema::person()->name('Andy Swick'))
         ->sameAs(['https://github.com/techenby/sunny'])
         ->toJsonLd(),
-]);
-Route::view('privacy', 'legal.privacy')->name('privacy')->withHead(title: 'Privacy Policy');
-Route::view('terms', 'legal.terms')->name('terms')->withHead(title: 'Terms of Service');
-Route::view('delete-account', 'legal.delete-account')->name('delete-account')->withHead(title: 'Delete your account');
+])->inSitemap();
+Route::view('privacy', 'legal.privacy')->name('privacy')->withHead(title: 'Privacy Policy')->inSitemap();
+Route::view('terms', 'legal.terms')->name('terms')->withHead(title: 'Terms of Service')->inSitemap();
+Route::view('delete-account', 'legal.delete-account')->name('delete-account')->withHead(title: 'Delete your account')->inSitemap();
 Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
-Route::get('costs', CostsController::class)->name('costs')->withHead(title: 'What it costs');
-Route::get('alternatives/{alternative}', AlternativeController::class)->whereIn('alternative', Alternatives::slugs())->name('alternatives.show');
+Route::get('costs', CostsController::class)->name('costs')->withHead(title: 'What it costs')->inSitemap();
+Route::get('alternatives/{alternative}', AlternativeController::class)->whereIn('alternative', Alternatives::slugs())->name('alternatives.show')->inSitemap([Alternatives::class, 'slugs']);
 
 Route::get('.well-known/apple-app-site-association', [AppLinkAssociationController::class, 'apple'])->name('app-links.apple');
 Route::get('.well-known/assetlinks.json', [AppLinkAssociationController::class, 'android'])->name('app-links.android');
