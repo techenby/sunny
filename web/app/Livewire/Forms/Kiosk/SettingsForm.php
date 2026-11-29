@@ -87,17 +87,36 @@ class SettingsForm extends Form
             Gate::authorize('update', $this->editingTeam);
         }
 
-        $rules = Gate::allows('update', $this->editingTeam)
-            ? $this->getRules()
-            : Arr::except($this->getRules(), ['timezone', 'week_start', 'appearance', 'rotation', 'calendar_view', 'calendar_event_style', 'address', 'address.*']);
+        $canUpdateTeam = Gate::allows('update', $this->editingTeam);
+        $hasAddress = filled(trim((string) ($this->address['address'] ?? '')));
+
+        $rules = match (true) {
+            ! $canUpdateTeam => Arr::except($this->getRules(), ['timezone', 'week_start', 'appearance', 'rotation', 'calendar_view', 'calendar_event_style', 'address', 'address.*']),
+            ! $hasAddress => Arr::except($this->getRules(), ['address', 'address.*']),
+            default => $this->getRules(),
+        };
 
         $data = $this->validate($rules);
+
+        if ($canUpdateTeam && ! $hasAddress) {
+            $data['address'] = null;
+        }
 
         $this->editingTeam->update([
             ...$data,
             'night_starts_at' => $this->night_mode ? $data['night_starts_at'] : null,
             'night_ends_at' => $this->night_mode ? $data['night_ends_at'] : null,
         ]);
+    }
+
+    /** @return array<string, string> */
+    protected function messages(): array
+    {
+        return [
+            'address.lat.required' => __('Choose the address from the suggestions so the kiosk can find its weather.'),
+            'address.long.required' => __('Choose the address from the suggestions so the kiosk can find its weather.'),
+            'address.*.required' => __('Fill in the whole address, or clear it to turn weather off.'),
+        ];
     }
 
     private function teamSettingsChanged(): bool

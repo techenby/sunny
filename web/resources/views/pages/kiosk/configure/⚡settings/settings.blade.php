@@ -99,6 +99,7 @@
                 </mapbox-address-autofill>
 
                 <flux:error name="form.address.address" />
+                <flux:error name="form.address.lat" />
             </flux:field>
 
             <div class="grid gap-4 sm:grid-cols-3">
