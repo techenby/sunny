@@ -9,6 +9,7 @@ use App\Http\Middleware\RestrictKioskSession;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,17 @@ class AppServiceProvider extends ServiceProvider
         $this->configureHead();
         $this->configurePassport();
         $this->configureLaradocs();
+        $this->configureSitemap();
+    }
+
+    protected function configureSitemap(): void
+    {
+        Route::macro('inSitemap', function (?array $parameters = null): Route {
+            /** @var Route $this */
+            $this->action['sitemap'] = $parameters ?? true;
+
+            return $this;
+        });
     }
 
     protected function configureLaradocs(): void
