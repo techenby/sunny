@@ -812,8 +812,8 @@ describe('can manage item photos', function () {
             ->set('form.name', 'Amp')
             ->set('form.type', ItemType::Item->value)
             ->set('form.photo', UploadedFile::fake()->image('amp.jpg')->size(10_241))
-            ->call('save')
-            ->assertHasErrors(['form.photo' => 'The photo can be up to 10 MB.']);
+            ->assertHasErrors(['form.photo' => 'The photo can be up to 10 MB.'])
+            ->assertSet('form.photo', null);
 
         Livewire::actingAs($user)
             ->test('pages::inventory.index')
@@ -823,8 +823,7 @@ describe('can manage item photos', function () {
             ->call('save')
             ->assertHasNoErrors();
 
-        expect(Item::where('name', 'Guitar')->sole()->photos)->toHaveCount(1)
-            ->and(Item::where('name', 'Amp')->exists())->toBeFalse();
+        expect(Item::where('name', 'Guitar')->sole()->photos)->toHaveCount(1);
     });
 
     test('photo validation rejects non-image files', function () {

@@ -172,7 +172,7 @@ test('rejects non-image file uploads', function () {
         ->assertHasErrors(['form.photo']);
 });
 
-test('rejects photo exceeding 10 MB', function () {
+test('refuses a photo over 10 MB as soon as it is picked', function (int $kilobytes) {
     Storage::fake();
 
     $user = User::factory()->create();
@@ -180,12 +180,10 @@ test('rejects photo exceeding 10 MB', function () {
     Livewire::actingAs($user)
         ->test('pages::recipes.create')
         ->set('form.name', 'Chocolate Cake')
-        ->set('form.photo', UploadedFile::fake()->image('large.png')->size(10_241))
-        ->call('save')
-        ->assertHasErrors(['form.photo' => 'The photo can be up to 10 MB.']);
-
-    expect(Recipe::count())->toBe(0);
-});
+        ->set('form.photo', UploadedFile::fake()->image('large.png')->size($kilobytes))
+        ->assertHasErrors(['form.photo' => 'The photo can be up to 10 MB.'])
+        ->assertSet('form.photo', null);
+})->with(['just over 10 MB' => 10_241, 'past Livewire’s old 12 MB limit' => 13_000]);
 
 test('can remove a temporary uploaded photo', function () {
     Storage::fake();
