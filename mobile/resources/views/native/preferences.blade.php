@@ -147,7 +147,7 @@
                     @endif
                 </column>
                 @if ($canSuggestNames)
-                    <x-ui.text ref="name-suggestions-help" size="sm" class="px-1">Name suggestions in Bulk add use Apple Intelligence on this iPhone. Photos never leave your phone. Off unless you turn it on.</x-ui.text>
+                    <x-ui.text ref="name-suggestions-help" size="sm" class="px-1">Name suggestions in Bulk add use Apple Intelligence on this iPhone. Photos stay on this iPhone for identification. Off unless you turn it on.</x-ui.text>
                 @endif
                 @if ($canShareCrashReports)
                     <x-ui.text size="sm" class="px-1">{{ $canSuggestNames ? 'Crash reports send' : 'Sends' }} error details and information about your device to NativeWatch so we can fix problems. Off unless you turn it on.</x-ui.text>

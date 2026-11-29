@@ -17,7 +17,7 @@ it('starts with name suggestions off on a fresh install', function () {
 
     Native::visit('/preferences', platform: 'ios')
         ->assertSee('Suggest names from photos')
-        ->assertSee('Name suggestions in Bulk add use Apple Intelligence on this iPhone. Photos never leave your phone. Off unless you turn it on.')
+        ->assertSee('Name suggestions in Bulk add use Apple Intelligence on this iPhone. Photos stay on this iPhone for identification. Off unless you turn it on.')
         ->assertElement('toggle', fn (array $node): bool => ($node['ref'] ?? null) === 'name-suggestions-toggle' && $node['props']['value'] === false)
         ->assertAccessible();
 });
