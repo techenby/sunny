@@ -187,6 +187,57 @@ test('members can change idle settings without an address', function () {
         ->address->toBeNull();
 });
 
+test('owners can change kiosk settings when the team has no address', function () {
+    $team = Team::factory()->create(['address' => null]);
+    $user = User::factory()->create();
+    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    $user->switchTeam($team);
+
+    Livewire::actingAs($user)
+        ->test('pages::kiosk.configure.settings')
+        ->set('form.calendar_event_style', 'filled')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($team->fresh())
+        ->calendar_event_style->toBe(CalendarEventStyle::Filled)
+        ->address->toBeNull();
+});
+
+test('clearing the address turns weather off', function () use ($withAddress) {
+    $team = Team::factory()->create($withAddress);
+    $user = User::factory()->create();
+    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    $user->switchTeam($team);
+
+    Livewire::actingAs($user)
+        ->test('pages::kiosk.configure.settings')
+        ->set('form.address.address', '')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($team->fresh()->address)->toBeNull();
+});
+
+test('a typed address must be picked from the suggestions', function () {
+    $team = Team::factory()->create(['address' => null]);
+    $user = User::factory()->create();
+    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    $user->switchTeam($team);
+
+    Livewire::actingAs($user)
+        ->test('pages::kiosk.configure.settings')
+        ->set('form.address.address', '123 Grand Line')
+        ->set('form.address.city', 'East Blue')
+        ->set('form.address.state', 'GL')
+        ->set('form.address.zip', '00001')
+        ->call('save')
+        ->assertHasErrors(['form.address.lat' => 'Choose the address from the suggestions so the kiosk can find its weather.'])
+        ->assertSee('Choose the address from the suggestions so the kiosk can find its weather.');
+
+    expect($team->fresh()->address)->toBeNull();
+});
+
 test('turning off night mode clears its hours', function () use ($withAddress) {
     $team = Team::factory()->create([...$withAddress, 'night_starts_at' => '22:00', 'night_ends_at' => '06:00']);
     $user = User::factory()->memberOf($team)->create();
