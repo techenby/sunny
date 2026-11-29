@@ -568,6 +568,20 @@ it('shows a later day’s steps without offering to tick them off', function ():
         ->assertAccessible();
 });
 
+it('lets a later day’s step ticked by mistake be unticked, and then stops offering it', function (): void {
+    RoutineOccurrenceStep::forCurrentServer()->find(31)->update(['completed_at' => now()]);
+
+    Native::visit('/today')
+        ->tap('next-day')
+        ->assertElement('pressable', fn (array $node): bool => ($node['ref'] ?? null) === 'routine-step-31')
+        ->tap('routine-step-31')
+        ->assertElement('column', fn (array $node): bool => ($node['ref'] ?? null) === 'routine-step-31')
+        ->assertMissingElement('pressable', fn (array $node): bool => ($node['ref'] ?? null) === 'routine-step-31');
+
+    expect(RoutineOccurrenceStep::forCurrentServer()->find(31)->completed_at)->toBeNull()
+        ->and(PendingWrite::query()->for('routine_occurrence_steps', 31)->sole()->payload['completed'])->toBeFalse();
+});
+
 it('refuses to queue a tick for a later day', function (): void {
     expect(fn () => app(SunnyOutbox::class)->queueRoutineStep(31, true))
         ->toThrow(ValidationException::class, 'This step is for a later day. Tick it off on the day.')

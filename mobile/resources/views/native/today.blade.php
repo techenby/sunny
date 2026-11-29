@@ -136,7 +136,7 @@
 
                     <column class="{{ Card::classes() }} w-full">
                         @forelse ($routine['steps'] as $step)
-                            @if ($this->isLater)
+                            @if ($this->isLater && ! $step['completed'])
                                 <column ref="routine-step-{{ $step['id'] }}" :a11y-label="$step['name']" class="w-full px-4 py-3">
                                     @include('native.routine-step-row', ['step' => $step, 'justTicked' => null])
                                 </column>
