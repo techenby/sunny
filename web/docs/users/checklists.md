@@ -1,7 +1,10 @@
 ---
 title: Lists and Checklists
-description: Create persistent checklists and keep them updated from the main app or a kiosk.
-order: 2
+description: Create persistent checklists and keep them updated from the main app, mobile app, or a kiosk.
+group: User Guides
+icon: list-bullet
+order: 3
+tags: [household, lists, kiosk, mobile]
 ---
 
 # Lists and Checklists
@@ -17,45 +20,57 @@ does not make it private or prevent another team member from updating it.
 ## Create a list in the main app
 
 1. Open **Lists** from the main sidebar.
-2. Select **Add List**.
+2. Select **Add list**.
 3. Enter a name and choose **To-do**, **Shopping**, or **Wish list**. The type
-   supplies a recognizable label and icon; all three work the same way.
+   supplies a recognizable label and icon; **To-do** and **Shopping** lists can
+   also appear on the Dashboard's **Open lists** card.
 4. Set **Belongs to** to the whole **Household** or to a specific team member.
 5. Select **Create**.
 6. Add items using the field at the bottom of the list.
 
-On a **Wish list**, you can also paste a link, such as the product page, into
-the **Link (optional)** field when adding an item. Items with a link show a
-button that opens it in a new tab.
+On a **Wish list**, you can also paste a link, such as a product page, into the
+**Link (optional)** field when adding an item. Items with a link show a button
+that opens it in a new tab.
 
-Tap an item to check or uncheck it. SunnyHome records who checked it and shows
-their name beside the completed item. Use the pencil button beside an item to
-rename it, then select **Save** or press Enter; press Escape or select
-**Cancel** to keep the original name. Use the trash button beside an item to
-remove it.
+## Work with lists
 
-Once a list contains completed items, its menu provides two cleanup options:
+::: tabs group="platform"
+--- Web
 
-- **Uncheck all** keeps every item and makes the whole list active again.
-- **Delete done items** permanently deletes only the checked items, after asking
-  you to confirm.
+- Tap an item to check or uncheck it. SunnyHome records who checked it and shows
+  their name beside the completed item.
+- Use the pencil button beside an item to rename it (**Save** / Enter to apply,
+  **Cancel** / Escape to discard), or the trash button to remove it.
+- Once a list contains completed items, open its menu to **Uncheck all** or
+  **Delete done items** (after confirmation).
+- On the **Dashboard**, up to three active **To-do** or **Shopping** lists
+  belonging to the household or to you appear in **Open lists** so you can
+  check off items without opening the full list. **Wish lists** stay on the
+  **Lists** page.
 
-From the Lists overview, use a list card's menu to edit its name, type, or
-owner; open its items; or delete the entire list.
+--- Mobile App
 
-## Use a list on a kiosk
+Open the **Lists** tab in the [mobile app](/docs/users/mobile-app). Everything
+works offline and syncs when you reconnect:
+
+- Use the inline **Add an item** bar at the bottom for rapid entry (wish lists
+  include an optional **Link** field).
+- Tap an item to check or uncheck it, or open its **…** menu to **Edit** (name
+  or link), **Open link**, or **Delete**.
+- Open the list's **More (…)** menu to **Edit**, **Delete done**, **Uncheck
+  all** (with an **Undo** option), or **Delete list**.
+
+--- Kiosk
 
 After [setting up a kiosk display](/docs/users/kiosk/getting-started), select
-**Lists** in the kiosk sidebar. Use the list buttons across the top to switch
-between the team's lists.
+**Lists** in the kiosk sidebar and use the list buttons across the top to switch
+between the team's lists:
 
 - Add an item with the input at the top of the selected list.
-- Tap an item to check or uncheck it.
-- Use the **×** button to remove an item.
-- Select **Uncheck all** to make every item on the selected list active again.
-- Select **Clear completed** to remove all checked items from the selected list.
+- Tap an item to check or uncheck it, or use the **×** button to remove it.
+- Select **Uncheck all** to make every item active again, or **Clear completed**
+  to remove all checked items.
 
-The kiosk can update list items, but it cannot create or delete an entire list
-or change a list's name, type, or owner. Make those changes from the main app.
-If the team has no lists yet, the kiosk directs you back to SunnyHome on a phone or
-computer to create one.
+The kiosk can update items, but cannot create or delete an entire list or change
+a list's name, type, or owner. Make those changes from the web or mobile app.
+:::

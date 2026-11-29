@@ -1,6 +1,8 @@
 ---
 title: MCP Setup
 description: Connect MCP clients to SunnyHome with OAuth, and work on the MCP server locally.
+group: Developer Guides
+icon: sparkles
 order: 5
 ---
 

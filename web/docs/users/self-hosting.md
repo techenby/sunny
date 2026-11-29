@@ -1,7 +1,10 @@
 ---
 title: Host Your Own SunnyHome
 description: Run your own copy of SunnyHome on Laravel Cloud instead of using sunnyhome.app.
-order: 7
+group: User Guides
+icon: server
+order: 11
+tags: [self-hosting]
 ---
 
 # Host Your Own SunnyHome
@@ -140,9 +143,10 @@ php artisan migrate --force
 
 ## Turn on the scheduler and add a queue
 
-1. Select the App cluster on the canvas and turn on **Scheduler**. Each night
-   it prepares the next week of routines, clears expired sign-in tokens, and
-   removes expired team invitations. Cloud wakes a sleeping app to run it.
+1. Select the App cluster on the canvas and turn on **Scheduler**. It refreshes
+   connected calendar feeds every 15 minutes, and each night it prepares the
+   next week of routines, clears expired sign-in tokens, and removes expired
+   team invitations. Cloud wakes a sleeping app to run it.
 2. On the canvas, select **Add compute → Managed queue** and choose a Flex
    size. Team invitation emails are sent from the queue, so they won't go out
    without it. Cloud points SunnyHome at the queue for you.

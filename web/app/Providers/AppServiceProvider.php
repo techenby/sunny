@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laradocs\Icons\IconRegistry;
 use Laravel\Head\Enums\ImageType;
 use Laravel\Head\Enums\OgType;
 use Laravel\Head\Enums\TwitterCard;
@@ -34,6 +35,36 @@ class AppServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([EnsureEmailIsVerified::class, EnsureTeamMembership::class, RestrictKioskSession::class]);
         $this->configureHead();
         $this->configurePassport();
+        $this->configureLaradocs();
+    }
+
+    protected function configureLaradocs(): void
+    {
+        $this->app->make(IconRegistry::class)->register('heroicons', function (string $name, string $variant): string {
+            if (! preg_match('/^[a-z0-9-]+$/', $name)) {
+                return '';
+            }
+
+            $path = base_path("vendor/livewire/flux/stubs/resources/views/flux/icon/{$name}.blade.php");
+
+            if (! is_file($path)) {
+                return '';
+            }
+
+            $contents = file_get_contents($path);
+
+            if ($contents === false) {
+                return '';
+            }
+
+            $pattern = '/case\s*\(\'' . preg_quote($variant, '/') . '\'\):\s*\?>\s*(<svg\b.*?<\/svg>)/s';
+
+            if (! preg_match($pattern, $contents, $matches)) {
+                return '';
+            }
+
+            return (string) preg_replace('/\s*\{\{\s*\$attributes[^}]*\}\}/', '', $matches[1]);
+        });
     }
 
     protected function configureHead(): void

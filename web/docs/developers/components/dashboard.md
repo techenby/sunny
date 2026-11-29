@@ -1,6 +1,8 @@
 ---
 title: Dashboard Components
 description: Shared Blade components that make up the dashboard cards.
+group: Developer Guides
+icon: squares-2x2
 order: 8
 ---
 

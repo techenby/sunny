@@ -2131,12 +2131,6 @@ parameters:
 			path: app/Support/KioskTeam.php
 
 		-
-			message: '#^Parameter \#1 \$array \(array\{0\?\: array\{label\: ''GitHub'', url\: non\-falsy\-string\|true, external\: true\}\}\) of array_values is already a list, call has no effect\.$#'
-			identifier: arrayValues.list
-			count: 1
-			path: config/laradocs.php
-
-		-
 			message: '#^Parameter \#2 \$string of function explode expects string, bool\|string given\.$#'
 			identifier: argument.type
 			count: 1

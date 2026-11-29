@@ -1,6 +1,8 @@
 ---
 title: HTTP API
 description: Authenticate with Sanctum and work with SunnyHome's recipe, inventory, list, routine, and sync endpoints.
+group: Developer Guides
+icon: globe-alt
 order: 3
 ---
 
