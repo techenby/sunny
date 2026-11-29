@@ -76,6 +76,10 @@ to show current temperature, weather conditions, and daily high and low
 temperatures in the kiosk sidebar and on the screensaver. Weather refreshes
 every 30 minutes.
 
+Pick the address from the suggestions that appear as you type, so the kiosk can
+find its location. The address is optional: leave it blank, or clear it, to hide
+the weather.
+
 > [!NOTE]
 > If you self-host SunnyHome, the weather tile requires `OPENWEATHER_API_KEY`
 > and address autocomplete requires `MAPBOX_API_KEY`. See
