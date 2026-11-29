@@ -34,7 +34,7 @@ feeds.
 > [mobile app](/docs/users/mobile-app#calendar-on-mobile) under **Calendar →
 > More (…) → Calendars**.
 
-![The Calendar feeds page with the Add Calendar Feed button highlighted.](/images/kiosk/calendar-feeds/kiosk-calendar-feeds.png)
+![The kiosk Calendar feeds page with the Add feed button.](/images/kiosk/calendar-feeds/kiosk-calendar-feeds.png)
 
 Enter the following details:
 
@@ -56,26 +56,20 @@ Choose your calendar provider below for step-by-step instructions.
 ::: tabs group="calendar-provider"
 --- Proton Calendar
 
+Sharing a Proton calendar by link needs a paid Proton plan and the Proton
+Calendar web app. Proton's guide,
+[How to share a calendar with anyone via a link](https://proton.me/support/share-calendar-via-link),
+shows each step.
+
 1. Open [Proton Calendar](https://calendar.proton.me/).
 2. Under **My calendars**, open the menu next to the calendar you want to add.
 3. Select **Share**.
-
-![The Share option in a Proton Calendar menu.](/images/kiosk/calendar-feeds/proton-share-menu.png)
-
 4. Select **Share with anyone**.
-
-![The Proton Calendar sharing dialog with Share with anyone selected.](/images/kiosk/calendar-feeds/proton-share-with-anyone.png)
-
 5. Choose the access level for the feed. **Full view** includes event details;
    use a more limited option if the kiosk should only show availability.
 6. Optionally enter a label so you can identify the link later.
 7. Select **Create**.
-
-![The Proton Calendar form for creating a public calendar link.](/images/kiosk/calendar-feeds/proton-create-public-link.png)
-
 8. Select **Copy link**.
-
-![The generated Proton Calendar link and Copy link button.](/images/kiosk/calendar-feeds/proton-copy-link.png)
 
 Return to SunnyHome's **Add Feed** form, paste the link into **URL**, choose a
 name and color, and select **Create**.
@@ -85,17 +79,15 @@ name and color, and select **Create**.
 --- Google Calendar
 
 Google Calendar must be opened in a desktop browser to copy an iCal address.
+Google's guide,
+[Sync your calendar with another computer application](https://support.google.com/calendar/answer/37648),
+shows each step.
 
 1. Open [Google Calendar](https://calendar.google.com/).
 2. Under **My calendars**, open the menu next to the calendar you want to add.
 3. Select **Settings and sharing**.
-
-![The Settings and sharing option in a Google Calendar menu.](/images/kiosk/calendar-feeds/google-settings-and-sharing.png)
-
 4. Scroll to **Integrate calendar**.
 5. Under **Secret address in iCal format**, select the copy button.
-
-![The Google Calendar Integrate calendar section with the secret iCal address.](/images/kiosk/calendar-feeds/google-secret-ical-address.png)
 
 > [!TIP]
 > Use the **Secret address in iCal format** unless you intentionally made the
