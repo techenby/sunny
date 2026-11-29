@@ -59,6 +59,24 @@ test('it creates a checklist owned by a team member', function () {
     expect($user->currentTeam->checklists()->sole()->user_id)->toBe($user->id);
 });
 
+test('it creates a wish list with item links', function () {
+    $user = User::factory()->create();
+
+    SunnyServer::actingAs($user)
+        ->tool(CreateChecklist::class, [
+            'name' => 'Birthday',
+            'type' => 'wishlist',
+            'items' => [['name' => 'Headphones', 'url' => 'https://example.com/headphones'], 'Socks'],
+        ])
+        ->assertOk()
+        ->assertStructuredContent(fn (AssertableJson $json) => $json
+            ->where('items.0.name', 'Headphones')
+            ->where('items.0.url', 'https://example.com/headphones')
+            ->where('items.1.name', 'Socks')
+            ->where('items.1.url', null)
+            ->etc());
+});
+
 test('it requires a name and a valid type', function () {
     $user = User::factory()->create();
 
