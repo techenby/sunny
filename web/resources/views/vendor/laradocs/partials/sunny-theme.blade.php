@@ -175,6 +175,16 @@
     height: 1.35rem;
   }
 
+  /* Keep heading anchor # in the left gutter so headings sit flush with body text */
+  .laradocs-prose .laradocs-anchor {
+    position: absolute;
+    right: 100%;
+    top: 0;
+    margin-right: 0;
+    padding-right: 0.35rem;
+    transition: opacity .12s ease, color .12s ease;
+  }
+
   /* Framed screenshots inside docs prose */
   .laradocs-prose img {
     border-radius: var(--dc-radius-lg);
