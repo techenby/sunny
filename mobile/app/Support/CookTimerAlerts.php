@@ -29,6 +29,10 @@ class CookTimerAlerts
             ->delay(max(1, (int) now()->diffInSeconds($endsAt)))
             ->url("/recipes/{$recipeId}/cook");
 
+        if (! config('services.sunny.live_activities')) {
+            return;
+        }
+
         rescue(function () use ($recipeId, $recipeName, $step, $endsAt): void {
             $capabilities = LiveActivities::capabilities();
 
@@ -53,6 +57,15 @@ class CookTimerAlerts
     public function clear(int $recipeId): void
     {
         LocalNotifications::cancel($this->key($recipeId));
+
+        $this->finish($recipeId);
+    }
+
+    public function finish(int $recipeId): void
+    {
+        if (! config('services.sunny.live_activities')) {
+            return;
+        }
 
         rescue(function () use ($recipeId): void {
             foreach (LiveActivity::all() as $activity) {

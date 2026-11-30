@@ -1,7 +1,9 @@
 <?php
 
+use App\Providers\NativeServiceProvider;
 use Native\Mobile\Plugins\Plugin;
 use Native\Mobile\Plugins\PluginRegistry;
+use Vos\LiveActivities\LiveActivitiesServiceProvider;
 
 it('asks Android only for the permissions Sunny uses', function () {
     expect(app(PluginRegistry::class)->androidPermissions())->toEqualCanonicalizing([
@@ -48,4 +50,12 @@ it('declares the data Sunny collects in the iOS privacy manifest', function () {
         'NSPrivacyCollectedDataTypePerformanceData' => false,
         'NSPrivacyCollectedDataTypeOtherDiagnosticData' => false,
     ]);
+});
+
+it('leaves the Live Activities plugin out of the build when it is switched off', function () {
+    expect((new NativeServiceProvider(app()))->plugins())->toContain(LiveActivitiesServiceProvider::class);
+
+    config(['services.sunny.live_activities' => false]);
+
+    expect((new NativeServiceProvider(app()))->plugins())->not->toContain(LiveActivitiesServiceProvider::class);
 });
