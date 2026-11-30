@@ -1,7 +1,7 @@
 <x-layouts::guest>
     <div class="max-w-3xl">
         <flux:heading level="1" size="xl">Privacy Policy</flux:heading>
-        <flux:text class="mt-2">Last updated November 16, 2026</flux:text>
+        <flux:text class="mt-2">Last updated November 29, 2026</flux:text>
 
         <flux:text size="lg" class="mt-4">
             SunnyHome is a family dashboard operated by TechEnby ("we", "us"). This policy explains what
@@ -33,7 +33,8 @@
             <li><strong>Laravel Cloud</strong> hosts the app and its database.</li>
             <li><strong>Laravel Nightwatch</strong> collects error and performance monitoring data.</li>
             <li><strong>NativeWatch</strong> receives crash reports from the mobile apps when you choose to share them.</li>
-            <li><strong>Bento</strong> sends email and records page views on our website.</li>
+            <li><strong>Resend</strong> sends account email, like email verification, password resets and team invitations.</li>
+            <li><strong>Bento</strong> keeps our mailing list and records page views on our website.</li>
             <li><strong>Mapbox</strong> suggests addresses when you set up a kiosk's weather location.</li>
             <li><strong>OpenWeather</strong> receives your kiosk's location to provide the forecast.</li>
         </ul>
