@@ -49,7 +49,7 @@ class NativeServiceProvider extends ServiceProvider
      */
     public function plugins(): array
     {
-        return [
+        return array_values(array_filter([
             NativeUIServiceProvider::class,
             BrowserServiceProvider::class,
             CameraServiceProvider::class,
@@ -63,9 +63,9 @@ class NativeServiceProvider extends ServiceProvider
             MobileServiceProvider::class,
             ScreenServiceProvider::class,
             LocalNotificationsServiceProvider::class,
-            LiveActivitiesServiceProvider::class,
+            config('services.sunny.live_activities') ? LiveActivitiesServiceProvider::class : null,
             ToastKitServiceProvider::class,
             NetworkServiceProvider::class,
-        ];
+        ]));
     }
 }

@@ -306,6 +306,19 @@ it('starts no live activity where the phone does not support one', function () {
     Native::fakeBridge()->assertNotCalled('LiveActivities.Start');
 });
 
+it('starts no live activity when live activities are switched off for the build', function () {
+    config(['services.sunny.live_activities' => false]);
+
+    $bridge = Native::fakeBridge()
+        ->withLiveActivitiesCapabilities(Capabilities::fromArray(['platform' => 'ios', 'supported' => true, 'enabled' => true, 'push' => false, 'promoted' => false]));
+
+    Native::visit('/recipes/1/cook')->call('toggleTimer', 2)->assertSet('timerStep', 2);
+
+    $bridge->assertScheduled(fn (array $notification): bool => $notification['id'] === 'cook-timer-1')
+        ->assertNotCalled('LiveActivities.Capabilities')
+        ->assertNotCalled('LiveActivities.Start');
+});
+
 it('cancels the notification and ends the live activity when a timer is stopped', function () {
     $bridge = Native::fakeBridge()
         ->withLiveActivities(ActivityFixture::make('cook-timer-1', ActivityContent::make('Buttermilk Pancakes'), id: 'activity-1'))
@@ -331,5 +344,7 @@ it('leaves the alert to the notification once notifications are allowed', functi
 
     $screen->firePoll('tick')->assertSet('timerStep', null);
 
-    Native::fakeBridge()->assertNotCalled('ToastKit.Show');
+    Native::fakeBridge()
+        ->assertNotCalled('ToastKit.Show')
+        ->assertCalledTimes('LocalNotification.Cancel', 1);
 });

@@ -301,7 +301,7 @@ class CookRecipe extends Component implements HidesTabBar
         $this->clearTimer();
         $this->remember();
 
-        app(CookTimerAlerts::class)->clear((int) $this->param('id'));
+        app(CookTimerAlerts::class)->finish((int) $this->param('id'));
 
         if (! $this->notifies) {
             Haptics::vibrate();
