@@ -15,7 +15,8 @@ test('displays the landing page', function () {
         ->assertSee(config('sunny.github_url'))
         ->assertSee(SunnyApp::url('register'))
         ->assertSee(SunnyApp::url('login'))
-        ->assertSee(SunnyApp::url('docs'))
+        ->assertSee('href="/docs"', false)
+        ->assertSee('href="/costs"', false)
         ->assertSee('href="/privacy"', false)
         ->assertSee('href="/terms"', false)
         ->assertSee('href="/delete-account"', false);
