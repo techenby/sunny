@@ -15,7 +15,7 @@ class RedirectMissingPagesToApp
     {
         $response = $next($request);
 
-        if ($response->getStatusCode() !== 404 || ! $request->isMethodSafe() || $this->isControlPanel($request)) {
+        if ($response->getStatusCode() !== 404 || ! $request->isMethodSafe() || $this->isControlPanel($request) || $request->is('404')) {
             return $response;
         }
 

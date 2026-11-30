@@ -8,6 +8,10 @@
 @endphp
 
 <meta charset="utf-8" />
+
+@if ($sendsUnknownPathsToApp ?? false)
+    <script>if (! ['/', '/index.html'].includes(location.pathname)) { location.replace(@js(config('sunny.app_url')) + location.pathname + location.search + location.hash); }</script>
+@endif
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
 <title>{{ $fullTitle }}</title>

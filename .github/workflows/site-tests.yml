@@ -59,3 +59,6 @@ jobs:
 
       - name: Run Tests
         run: vendor/bin/pest
+
+      - name: Generate the Static Site
+        run: php please ssg:generate

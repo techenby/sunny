@@ -36,3 +36,14 @@ test('leaves site pages and the control panel alone', function () {
     $this->get('/privacy')->assertOk();
     $this->get('/cp')->assertRedirect('/cp/auth/login');
 });
+
+test('the static home page sends any other path to the app', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee("location.replace('https:\/\/my.sunnyhome.app' + location.pathname + location.search + location.hash)", false);
+});
+
+test('only the home page and the not found page carry the redirect script', function () {
+    $this->get('/privacy')->assertOk()->assertDontSee('location.replace', false);
+    $this->get('/alternatives/maple')->assertOk()->assertDontSee('location.replace', false);
+});
