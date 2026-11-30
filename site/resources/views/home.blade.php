@@ -22,7 +22,7 @@
     ];
 @endphp
 
-<x-layouts.marketing :description="$home->get('description')" :schemas="$schemas">
+<x-layouts.marketing :description="$home->get('description')" :schemas="$schemas" sends-unknown-paths-to-app>
     <section class="pt-16 sm:pt-24">
         <div class="mx-auto grid max-w-7xl items-center gap-x-16 gap-y-12 px-6 lg:grid-cols-2 lg:px-8">
             <div>

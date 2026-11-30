@@ -32,12 +32,18 @@ Content is flat files in git. Edit it in the control panel at `/cp` on your own 
 
 Create a control panel user with `php please make:user`. Users are kept out of git.
 
+## Hosting
+
+Production is a static site. `php please ssg:generate` renders every page into `storage/app/static`, and Laravel Cloud serves that folder as a "Laravel · Static" app (static path `storage/app/static`, build command ending in `php please ssg:generate`). Set `APP_URL` to `https://sunnyhome.app` for the build, because the generated pages use absolute URLs.
+
+A page made in plain Laravel routes isn't crawled by the generator. Add it to `urls` in `config/statamic/ssg.php`, like `/sitemap.xml`.
+
 ## Links to the app
 
-Anything that belongs to the app goes to `SUNNY_APP_URL` (my.sunnyhome.app):
+Anything that belongs to the app goes to `SUNNY_APP_URL` (my.sunnyhome.app).
 
-- `/i/*` (printed QR labels) and `/recipes/shared/*` (shared recipe links) redirect permanently.
-- Sign-in, registration, settings, docs, OAuth, MCP and API paths redirect temporarily. Requests other than GET keep their method.
-- Any other path the site doesn't have, like a household's own pages, redirects to the same path in the app.
+In production, Laravel Cloud answers any path without a file with the home page. A script at the top of the home page sends those visitors to the same path, query and fragment in the app, so printed QR labels (`/i/*`), shared recipe links (`/recipes/shared/*`), sign-in links and a household's own pages all land in the right place. Requests other than GET, like an old MCP or API client posting to `/mcp`, can't be redirected by a static site.
+
+When the site runs in PHP (locally, and in the tests), `routes/web.php` and `RedirectMissingPagesToApp` do the same with real redirects.
 
 In a comparison page's moving steps, a link that starts with `/` opens in the app.
