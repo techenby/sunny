@@ -1,0 +1,336 @@
+hide: true
+title: Home
+tabs:
+  hero:
+    display: Top
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              display: Title
+              validate:
+                - required
+              instructions: 'Only shown in the control panel. The home page uses the site name as its browser title.'
+          -
+            handle: hero_heading
+            field:
+              type: text
+              display: Heading
+              validate:
+                - required
+          -
+            handle: hero_lead
+            field:
+              type: textarea
+              display: Lead
+              validate:
+                - required
+  features:
+    display: Features
+    sections:
+      -
+        fields:
+          -
+            handle: features_eyebrow
+            field:
+              type: text
+              display: Eyebrow
+              instructions: 'The small coloured line above the heading.'
+          -
+            handle: features_heading
+            field:
+              type: text
+              display: Heading
+              validate:
+                - required
+          -
+            handle: features_lead
+            field:
+              type: textarea
+              display: Lead
+          -
+            handle: feature_groups
+            field:
+              type: grid
+              display: Groups
+              mode: stacked
+              add_row: 'Add a group'
+              instructions: 'Shown as columns, three across on wide screens.'
+              fields:
+                -
+                  handle: name
+                  field:
+                    type: text
+                    display: 'Group name'
+                    validate:
+                      - required
+                -
+                  handle: features
+                  field:
+                    type: grid
+                    display: Features
+                    mode: stacked
+                    add_row: 'Add a feature'
+                    fields:
+                      -
+                        handle: icon
+                        field:
+                          type: text
+                          display: Icon
+                          instructions: 'A Heroicons name, like book-open. Browse them at heroicons.com.'
+                          width: 33
+                          validate:
+                            - required
+                      -
+                        handle: name
+                        field:
+                          type: text
+                          display: Name
+                          width: 66
+                          validate:
+                            - required
+                      -
+                        handle: description
+                        field:
+                          type: textarea
+                          display: Description
+                          validate:
+                            - required
+  kiosk:
+    display: Kiosk
+    sections:
+      -
+        fields:
+          -
+            handle: kiosk_eyebrow
+            field:
+              type: text
+              display: Eyebrow
+              instructions: 'The small coloured line above the heading.'
+          -
+            handle: kiosk_heading
+            field:
+              type: text
+              display: Heading
+              validate:
+                - required
+          -
+            handle: kiosk_lead
+            field:
+              type: textarea
+              display: Lead
+          -
+            handle: kiosk_highlights
+            field:
+              type: grid
+              display: Highlights
+              mode: stacked
+              add_row: 'Add a highlight'
+              fields:
+                -
+                  handle: icon
+                  field:
+                    type: text
+                    display: Icon
+                    instructions: 'A Heroicons name, like book-open. Browse them at heroicons.com.'
+                    width: 33
+                    validate:
+                      - required
+                -
+                  handle: title
+                  field:
+                    type: text
+                    display: Title
+                    width: 66
+                    validate:
+                      - required
+                -
+                  handle: text
+                  field:
+                    type: textarea
+                    display: Text
+                    validate:
+                      - required
+  mobile:
+    display: Mobile
+    sections:
+      -
+        fields:
+          -
+            handle: mobile_eyebrow
+            field:
+              type: text
+              display: Eyebrow
+              instructions: 'The small coloured line above the heading.'
+          -
+            handle: mobile_heading
+            field:
+              type: text
+              display: Heading
+              validate:
+                - required
+          -
+            handle: mobile_badge
+            field:
+              type: text
+              display: Badge
+              instructions: 'Shown next to the eyebrow, like Beta. Leave empty to hide it.'
+          -
+            handle: mobile_lead
+            field:
+              type: textarea
+              display: Lead
+          -
+            handle: mobile_highlights
+            field:
+              type: grid
+              display: Highlights
+              mode: stacked
+              add_row: 'Add a highlight'
+              fields:
+                -
+                  handle: icon
+                  field:
+                    type: text
+                    display: Icon
+                    instructions: 'A Heroicons name, like book-open. Browse them at heroicons.com.'
+                    width: 33
+                    validate:
+                      - required
+                -
+                  handle: title
+                  field:
+                    type: text
+                    display: Title
+                    width: 66
+                    validate:
+                      - required
+                -
+                  handle: text
+                  field:
+                    type: textarea
+                    display: Text
+                    validate:
+                      - required
+  assistant:
+    display: 'AI assistant'
+    sections:
+      -
+        fields:
+          -
+            handle: assistant_eyebrow
+            field:
+              type: text
+              display: Eyebrow
+              instructions: 'The small coloured line above the heading.'
+          -
+            handle: assistant_heading
+            field:
+              type: text
+              display: Heading
+              validate:
+                - required
+          -
+            handle: assistant_lead
+            field:
+              type: textarea
+              display: Lead
+          -
+            handle: assistant_examples
+            field:
+              type: list
+              display: Examples
+              instructions: 'Each one gets a check mark. Mention that AI is optional somewhere in this section.'
+  maker:
+    display: Maker
+    sections:
+      -
+        fields:
+          -
+            handle: maker_eyebrow
+            field:
+              type: text
+              display: Eyebrow
+          -
+            handle: maker_heading
+            field:
+              type: text
+              display: Heading
+              validate:
+                - required
+          -
+            handle: maker_bio
+            field:
+              type: markdown
+              display: Bio
+              instructions: 'Each paragraph is shown separately. Links are underlined.'
+          -
+            handle: maker_photo_alt
+            field:
+              type: text
+              display: 'Photo description'
+              instructions: 'The photo is your GitHub avatar.'
+          -
+            handle: maker_links
+            field:
+              type: grid
+              display: Links
+              mode: table
+              add_row: 'Add a link'
+              instructions: 'Shown as pills under the bio. Paths like /docs or /costs stay on this site, or redirect to the app.'
+              fields:
+                -
+                  handle: label
+                  field:
+                    type: text
+                    display: Label
+                    validate:
+                      - required
+                -
+                  handle: url
+                  field:
+                    type: text
+                    display: URL
+                    validate:
+                      - required
+  closing:
+    display: Closing
+    sections:
+      -
+        fields:
+          -
+            handle: closing_heading
+            field:
+              type: text
+              display: Heading
+              validate:
+                - required
+          -
+            handle: closing_lead
+            field:
+              type: textarea
+              display: Lead
+  sidebar:
+    display: Sidebar
+    sections:
+      -
+        fields:
+          -
+            handle: slug
+            field:
+              type: slug
+              display: Slug
+              validate: 'max:200'
+          -
+            handle: template
+            field:
+              type: template
+              display: Template
+          -
+            handle: description
+            field:
+              type: textarea
+              display: 'Search description'

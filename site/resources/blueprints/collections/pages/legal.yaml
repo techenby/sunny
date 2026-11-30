@@ -1,0 +1,48 @@
+title: Legal
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+              display: Title
+              instructions: 'Used in the browser tab and search results.'
+          -
+            handle: heading
+            field:
+              type: text
+              display: Heading
+              instructions: 'The page heading, when it differs from the title.'
+          -
+            handle: updated_on
+            field:
+              type: date
+              display: 'Last updated'
+              format: Y-m-d
+          -
+            handle: content
+            field:
+              type: markdown
+              display: Content
+              instructions: 'Links that start with https://my.sunnyhome.app go to the app.'
+  sidebar:
+    display: Sidebar
+    sections:
+      -
+        fields:
+          -
+            handle: slug
+            field:
+              type: slug
+              localizable: true
+              validate: 'max:200'
+          -
+            handle: description
+            field:
+              type: textarea
+              display: 'Search description'

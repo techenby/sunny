@@ -1,0 +1,342 @@
+title: Alternative
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              display: Title
+              validate:
+                - required
+              instructions: 'Used in the browser tab and search results.'
+          -
+            handle: name
+            field:
+              type: text
+              display: 'Competitor name'
+              validate:
+                - required
+              instructions: 'Shown as "{name} alternative" and in the comparison table.'
+          -
+            handle: headline
+            field:
+              type: text
+              display: Headline
+              validate:
+                - required
+          -
+            handle: lead
+            field:
+              type: textarea
+              display: Lead
+              validate:
+                - required
+          -
+            handle: closing
+            field:
+              type: textarea
+              display: 'Closing notice'
+              instructions: 'Only for apps that are shutting down. When set, the page shows a warning and puts "how to move over" before the comparison.'
+  move:
+    display: 'Moving over'
+    sections:
+      -
+        fields:
+          -
+            handle: move_eyebrow
+            field:
+              type: text
+              display: Eyebrow
+          -
+            handle: move_heading
+            field:
+              type: text
+              display: Heading
+          -
+            handle: move_lead
+            field:
+              type: textarea
+              display: Lead
+          -
+            handle: move_note
+            field:
+              type: textarea
+              display: Note
+          -
+            handle: move_steps
+            field:
+              type: grid
+              display: Steps
+              mode: stacked
+              add_row: 'Add a step'
+              instructions: 'Links that start with / open in the SunnyHome app, for example /register or /docs/users/recipes.'
+              fields:
+                -
+                  handle: title
+                  field:
+                    type: text
+                    display: Title
+                    validate:
+                      - required
+                -
+                  handle: body
+                  field:
+                    type: textarea
+                    display: Body
+                    validate:
+                      - required
+                -
+                  handle: tag
+                  field:
+                    type: text
+                    display: Tag
+                    width: 33
+                -
+                  handle: link_label
+                  field:
+                    type: text
+                    display: 'Link label'
+                    width: 33
+                -
+                  handle: link_url
+                  field:
+                    type: text
+                    display: 'Link URL'
+                    width: 33
+  comparison:
+    display: Comparison
+    sections:
+      -
+        fields:
+          -
+            handle: comparison_heading
+            field:
+              type: text
+              display: Heading
+          -
+            handle: comparison_as_of
+            field:
+              type: text
+              display: 'As of'
+              instructions: 'For example "As of December 2026". Keep it honest and dated.'
+          -
+            handle: comparison_everyday
+            field:
+              type: grid
+              display: 'What your family uses every day'
+              mode: stacked
+              instructions: 'Features both apps cover.'
+              add_row: 'Add a row'
+              fields:
+                -
+                  handle: feature
+                  field:
+                    type: text
+                    display: Feature
+                    validate:
+                      - required
+                -
+                  handle: them_mark
+                  field:
+                    type: select
+                    display: 'Their mark'
+                    options:
+                      'yes': 'Yes'
+                      part: 'Partly, or with a catch'
+                      'no': 'Not available'
+                    default: 'yes'
+                    width: 25
+                -
+                  handle: them_text
+                  field:
+                    type: text
+                    display: 'What they offer'
+                    width: 75
+                -
+                  handle: us_mark
+                  field:
+                    type: select
+                    display: 'Our mark'
+                    options:
+                      'yes': 'Yes'
+                      part: 'Partly, or with a catch'
+                      'no': 'Not available'
+                    default: 'yes'
+                    width: 25
+                -
+                  handle: us_text
+                  field:
+                    type: text
+                    display: 'What SunnyHome offers'
+                    width: 75
+          -
+            handle: comparison_gains
+            field:
+              type: grid
+              display: "What you'd gain with SunnyHome"
+              mode: stacked
+              instructions: 'Features only SunnyHome has.'
+              add_row: 'Add a row'
+              fields:
+                -
+                  handle: feature
+                  field:
+                    type: text
+                    display: Feature
+                    validate:
+                      - required
+                -
+                  handle: them_mark
+                  field:
+                    type: select
+                    display: 'Their mark'
+                    options:
+                      'yes': 'Yes'
+                      part: 'Partly, or with a catch'
+                      'no': 'Not available'
+                    default: 'yes'
+                    width: 25
+                -
+                  handle: them_text
+                  field:
+                    type: text
+                    display: 'What they offer'
+                    width: 75
+                -
+                  handle: us_mark
+                  field:
+                    type: select
+                    display: 'Our mark'
+                    options:
+                      'yes': 'Yes'
+                      part: 'Partly, or with a catch'
+                      'no': 'Not available'
+                    default: 'yes'
+                    width: 25
+                -
+                  handle: us_text
+                  field:
+                    type: text
+                    display: 'What SunnyHome offers'
+                    width: 75
+          -
+            handle: comparison_give_up
+            field:
+              type: textarea
+              display: "What you'd give up"
+              instructions: 'Finishes the sentence "What you''d give up: …".'
+  better:
+    display: 'Where they were better'
+    sections:
+      -
+        fields:
+          -
+            handle: better_heading
+            field:
+              type: text
+              display: Heading
+          -
+            handle: better_lead
+            field:
+              type: textarea
+              display: Lead
+          -
+            handle: better_cards
+            field:
+              type: grid
+              display: Cards
+              mode: stacked
+              add_row: 'Add a card'
+              fields:
+                -
+                  handle: icon
+                  field:
+                    type: text
+                    display: Icon
+                    instructions: 'A Heroicons name, like envelope-open.'
+                    width: 33
+                -
+                  handle: title
+                  field:
+                    type: text
+                    display: Title
+                    width: 66
+                -
+                  handle: body
+                  field:
+                    type: textarea
+                    display: Body
+                -
+                  handle: instead
+                  field:
+                    type: textarea
+                    display: 'In SunnyHome'
+                    instructions: 'Finishes the sentence "In SunnyHome: …".'
+  ending:
+    display: 'Note, FAQ and ending'
+    sections:
+      -
+        fields:
+          -
+            handle: note_heading
+            field:
+              type: text
+              display: 'Note heading'
+          -
+            handle: note_paragraphs
+            field:
+              type: list
+              display: 'Note paragraphs'
+              instructions: 'The first paragraph starts with "I''m Andy Swick."'
+          -
+            handle: faq
+            field:
+              type: grid
+              display: FAQ
+              mode: stacked
+              add_row: 'Add a question'
+              fields:
+                -
+                  handle: question
+                  field:
+                    type: text
+                    display: Question
+                    validate:
+                      - required
+                -
+                  handle: answer
+                  field:
+                    type: textarea
+                    display: Answer
+                    validate:
+                      - required
+          -
+            handle: final_heading
+            field:
+              type: text
+              display: 'Final heading'
+          -
+            handle: final_lead
+            field:
+              type: textarea
+              display: 'Final lead'
+  sidebar:
+    display: Sidebar
+    sections:
+      -
+        fields:
+          -
+            handle: slug
+            field:
+              type: slug
+              display: Slug
+              validate: 'max:200'
+          -
+            handle: description
+            field:
+              type: textarea
+              display: 'Search description'

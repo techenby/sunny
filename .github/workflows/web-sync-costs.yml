@@ -44,9 +44,12 @@ jobs:
         env:
           LARAVEL_CLOUD_TOKEN: ${{ secrets.LARAVEL_CLOUD_TOKEN }}
 
+      - name: Copy Costs to the Site
+        run: cp resources/data/cloud-costs.json ../site/resources/data/cloud-costs.json
+
       - uses: stefanzweifel/git-auto-commit-action@b863ae1933cb653a53c021fe36dbb774e1fb9403 # v5
         with:
           commit_message: Update hosting costs
           commit_user_name: GitHub Action
           commit_user_email: actions@github.com
-          file_pattern: web/resources/data/cloud-costs.json
+          file_pattern: web/resources/data/cloud-costs.json site/resources/data/cloud-costs.json
