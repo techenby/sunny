@@ -1,0 +1,19 @@
+{
+    "applinks": {
+        "details": [
+            {
+                "appIDs": [
+                    "9R65F2QT3W.com.techenby.sunnyhome"
+                ],
+                "components": [
+                    {
+                        "/": "/i/*"
+                    },
+                    {
+                        "/": "/recipes/shared/*"
+                    }
+                ]
+            }
+        ]
+    }
+}

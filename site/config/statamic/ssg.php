@@ -39,6 +39,7 @@ return [
     */
 
     'copy' => [
+        public_path('.well-known') => '.well-known',
         public_path('build') => 'build',
         public_path('favicons') => 'favicons',
         public_path('images') => 'images',
