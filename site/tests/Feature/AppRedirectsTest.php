@@ -47,3 +47,11 @@ test('only the home page and the not found page carry the redirect script', func
     $this->get('/privacy')->assertOk()->assertDontSee('location.replace', false);
     $this->get('/alternatives/maple')->assertOk()->assertDontSee('location.replace', false);
 });
+
+test('claims the printed label and shared recipe links for the iPhone app', function () {
+    $association = json_decode(file_get_contents(public_path('.well-known/apple-app-site-association')), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($association['applinks']['details'][0])
+        ->appIDs->toBe(['9R65F2QT3W.com.techenby.sunnyhome'])
+        ->components->toBe([['/' => '/i/*'], ['/' => '/recipes/shared/*']]);
+});
