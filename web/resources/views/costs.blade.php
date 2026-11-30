@@ -46,7 +46,7 @@
 
         <div class="mt-8 flex items-center gap-3">
             <flux:button :href="config('costs.sponsor_url')" variant="primary" icon="heart">{{ __('Sponsor SunnyHome') }}</flux:button>
-            <flux:button href="https://github.com/techenby/sunny" variant="ghost">{{ __('View the code') }}</flux:button>
+            <flux:button href="https://github.com/techenby/sunnyhome" variant="ghost">{{ __('View the code') }}</flux:button>
         </div>
     </div>
 </x-layouts::guest>

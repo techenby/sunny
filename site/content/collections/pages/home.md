@@ -96,13 +96,13 @@ maker_bio: |-
 maker_links:
   -
     label: 'Report an issue'
-    url: 'https://github.com/techenby/sunny/issues'
+    url: 'https://github.com/techenby/sunnyhome/issues'
   -
     label: 'Read the docs'
     url: /docs
   -
     label: 'SunnyHome source'
-    url: 'https://github.com/techenby/sunny'
+    url: 'https://github.com/techenby/sunnyhome'
   -
     label: 'What it costs'
     url: /costs

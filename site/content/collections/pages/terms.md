@@ -9,7 +9,7 @@ These terms apply to your use of SunnyHome, the hosted service at my.sunnyhome.a
 
 ## Open source
 
-The SunnyHome source code is available on [GitHub](https://github.com/techenby/sunny) under the [MIT License](https://github.com/techenby/sunny/blob/main/LICENSE.md). These terms cover the hosted service we run; the MIT License covers the code itself, including any copy you run yourself.
+The SunnyHome source code is available on [GitHub](https://github.com/techenby/sunnyhome) under the [MIT License](https://github.com/techenby/sunnyhome/blob/main/LICENSE.md). These terms cover the hosted service we run; the MIT License covers the code itself, including any copy you run yourself.
 
 ## Your account
 

@@ -493,7 +493,7 @@ return [
                 ],
                 [
                     'label' => 'GitHub',
-                    'url' => env('LARADOCS_GITHUB_URL', 'https://github.com/techenby/sunny'),
+                    'url' => env('LARADOCS_GITHUB_URL', 'https://github.com/techenby/sunnyhome'),
                     'external' => true,
                 ],
             ],
@@ -517,7 +517,7 @@ return [
                 ['label' => 'Privacy', 'url' => '/privacy'],
                 ['label' => 'Terms', 'url' => '/terms'],
                 ['label' => 'What it costs', 'url' => '/costs'],
-                ['label' => 'GitHub', 'url' => env('LARADOCS_GITHUB_URL', 'https://github.com/techenby/sunny'), 'external' => true],
+                ['label' => 'GitHub', 'url' => env('LARADOCS_GITHUB_URL', 'https://github.com/techenby/sunnyhome'), 'external' => true],
             ],
         ],
 
@@ -531,7 +531,7 @@ return [
         |   LARADOCS_EDIT_URL=https://github.com/me/app/edit/main/docs/{file}
         */
         'edit' => [
-            'url' => env('LARADOCS_EDIT_URL', 'https://github.com/techenby/sunny/edit/main/web/docs/{file}'),
+            'url' => env('LARADOCS_EDIT_URL', 'https://github.com/techenby/sunnyhome/edit/main/web/docs/{file}'),
         ],
 
         /*

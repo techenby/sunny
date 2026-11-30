@@ -11,8 +11,8 @@
 
         <flux:heading level="2" size="lg" class="mt-10">Open source</flux:heading>
         <flux:text size="lg" class="mt-4">
-            The SunnyHome source code is available on <flux:link href="https://github.com/techenby/sunny">GitHub</flux:link> under the
-            <flux:link href="https://github.com/techenby/sunny/blob/main/LICENSE.md">MIT License</flux:link>. These terms cover the hosted
+            The SunnyHome source code is available on <flux:link href="https://github.com/techenby/sunnyhome">GitHub</flux:link> under the
+            <flux:link href="https://github.com/techenby/sunnyhome/blob/main/LICENSE.md">MIT License</flux:link>. These terms cover the hosted
             service we run; the MIT License covers the code itself, including any copy you run yourself.
         </flux:text>
 
