@@ -48,10 +48,6 @@
                             <p class="flex-1 text-base text-(--theme-on-surface-variant)">Bin &middot; in Shelf 2</p>
                         </div>
 
-                        <div class="flex items-center gap-2 text-(--theme-on-surface-variant)">
-                            <flux:icon.cloud-arrow-up variant="micro" class="shrink-0" />
-                            <p class="flex-1 text-sm">Saved on this phone &middot; syncing with Sunny</p>
-                        </div>
                     </div>
 
                     <div class="flex flex-col gap-3">

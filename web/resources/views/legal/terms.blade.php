@@ -1,7 +1,7 @@
 <x-layouts::guest>
     <div class="max-w-3xl">
         <flux:heading level="1" size="xl">Terms of Service</flux:heading>
-        <flux:text class="mt-2">Last updated October 9, 2026</flux:text>
+        <flux:text class="mt-2">Last updated November 29, 2026</flux:text>
 
         <flux:text size="lg" class="mt-4">
             These terms apply to your use of SunnyHome, the hosted service at sunnyhome.app and its mobile apps,
@@ -54,7 +54,7 @@
 
         <flux:heading level="2" size="lg" class="mt-10">Ending your account</flux:heading>
         <flux:text size="lg" class="mt-4">
-            You can delete your account at any time from your profile settings or the mobile app's Preferences. Content
+            You can delete your account at any time from your profile settings or the mobile app's Settings. Content
             you shared with a team may remain available to that team's other members. See
             <flux:link :href="route('delete-account')">how to delete your account</flux:link>.
         </flux:text>

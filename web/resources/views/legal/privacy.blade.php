@@ -17,7 +17,7 @@
             <li><strong>Kiosk settings:</strong> the address you enter to show local weather, and the devices you pair as kiosks.</li>
             <li><strong>Connected assistants:</strong> access tokens for any AI assistant or API client you authorize.</li>
             <li><strong>Technical data:</strong> IP address, browser details, and logs that keep the service running and secure.</li>
-            <li><strong>Crash reports:</strong> if you turn on Share crash reports in the mobile app, error messages, stack traces, and details about your device and app such as model, operating system version, and app version. This is off unless you choose to share, and you can turn it off at any time in Preferences.</li>
+            <li><strong>Crash reports:</strong> if you turn on Share crash reports in the mobile app, error messages, stack traces, and details about your device and app such as model, operating system version, and app version. This is off unless you choose to share, and you can turn it off at any time in Settings.</li>
         </ul>
 
         <flux:heading level="2" size="lg" class="mt-10">How we use it</flux:heading>
@@ -57,7 +57,7 @@
         <flux:heading level="2" size="lg" class="mt-10">Keeping and deleting your data</flux:heading>
         <flux:text size="lg" class="mt-4">
             We keep your information for as long as your account is active. You can delete your account at any time in
-            the mobile app under Preferences → Delete account, or on the website under Settings → Profile. Deleting it
+            the mobile app under Settings → Delete account, or on the website under Settings → Profile. Deleting it
             removes your account, the teams only you use and everything in them, and your own lists and routines in
             teams you share. Content you added to a shared team stays with that team for its other members.
         </flux:text>
