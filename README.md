@@ -52,7 +52,7 @@ Want to run your own copy instead of using sunnyhome.app? See [Host Your Own Sun
 
 ## Contributing
 
-Found a bug or have an idea? [Open an issue](https://github.com/techenby/sunny/issues).
+Found a bug or have an idea? [Open an issue](https://github.com/techenby/sunnyhome/issues).
 
 ## License
 

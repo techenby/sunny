@@ -28,7 +28,7 @@ If you want to run SunnyHome on your own computer to change the code, see
 
 ## Fork the repository
 
-Fork [techenby/sunny](https://github.com/techenby/sunny) on GitHub. Cloud
+Fork [techenby/sunnyhome](https://github.com/techenby/sunnyhome) on GitHub. Cloud
 deploys from your fork, so you choose when to take new changes.
 
 The repository holds two apps. The web app, which is everything this guide

@@ -15,7 +15,7 @@ test('displays the landing page for guests', function () {
         ->assertDontSee('Soon')
         ->assertSee('SunnyHome')
         ->assertSee('Built by Andy Swick')
-        ->assertSee('https://github.com/techenby/sunny')
+        ->assertSee('https://github.com/techenby/sunnyhome')
         ->assertSee(route('privacy'))
         ->assertSee(route('terms'))
         ->assertSee(route('delete-account'));

@@ -5,7 +5,7 @@ title: 'Privacy Policy'
 updated_on: '2026-11-29'
 template: legal
 ---
-SunnyHome is a family dashboard operated by TechEnby ("we", "us"). This policy explains what information we collect when you use this website, the SunnyHome app at my.sunnyhome.app, and the SunnyHome mobile apps, and what we do with it. SunnyHome is open source, so you can also read [the code](https://github.com/techenby/sunny) to see exactly how your data is handled.
+SunnyHome is a family dashboard operated by TechEnby ("we", "us"). This policy explains what information we collect when you use this website, the SunnyHome app at my.sunnyhome.app, and the SunnyHome mobile apps, and what we do with it. SunnyHome is open source, so you can also read [the code](https://github.com/techenby/sunnyhome) to see exactly how your data is handled.
 
 ## What we collect
 

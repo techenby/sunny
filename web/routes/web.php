@@ -23,7 +23,7 @@ Route::view('/', 'welcome')->name('home')->withHead(schema: [
         ->isAccessibleForFree(true)
         ->offers(Schema::offer()->price(0)->currency('USD'))
         ->author(Schema::person()->name('Andy Swick'))
-        ->sameAs(['https://github.com/techenby/sunny'])
+        ->sameAs(['https://github.com/techenby/sunnyhome'])
         ->toJsonLd(),
 ])->inSitemap();
 Route::view('privacy', 'legal.privacy')->name('privacy')->withHead(title: 'Privacy Policy')->inSitemap();

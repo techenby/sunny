@@ -11,8 +11,8 @@
             <a href="{{ route('delete-account') }}" class="hover:text-zinc-950 dark:hover:text-white">{{ __('Delete account') }}</a>
             <a href="{{ route('costs') }}" class="hover:text-zinc-950 dark:hover:text-white">{{ __('Costs') }}</a>
             <a href="{{ config('costs.sponsor_url') }}" class="hover:text-zinc-950 dark:hover:text-white">{{ __('Sponsor') }}</a>
-            <a href="https://github.com/techenby/sunny" class="hover:text-zinc-950 dark:hover:text-white">{{ __('GitHub') }}</a>
-            <a href="https://github.com/techenby/sunny/blob/main/LICENSE.md" class="hover:text-zinc-950 dark:hover:text-white">{{ __('MIT License') }}</a>
+            <a href="https://github.com/techenby/sunnyhome" class="hover:text-zinc-950 dark:hover:text-white">{{ __('GitHub') }}</a>
+            <a href="https://github.com/techenby/sunnyhome/blob/main/LICENSE.md" class="hover:text-zinc-950 dark:hover:text-white">{{ __('MIT License') }}</a>
         </nav>
 
         <p class="text-sm text-zinc-600 dark:text-zinc-400">&copy; {{ date('Y') }} TechEnby</p>

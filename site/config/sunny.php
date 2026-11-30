@@ -6,7 +6,7 @@ return [
 
     'contact_email' => env('SUNNY_CONTACT_EMAIL', 'andy@sunnyhome.app'),
 
-    'github_url' => 'https://github.com/techenby/sunny',
+    'github_url' => 'https://github.com/techenby/sunnyhome',
 
     'sponsor_url' => 'https://github.com/sponsors/techenby',
 

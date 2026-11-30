@@ -111,7 +111,7 @@
                             </flux:heading>
                             <flux:text size="xl" class="mx-auto mt-6 max-w-[48ch] text-pretty">
                                 {{ __('Something else on your mind?') }}
-                                <flux:link href="https://github.com/techenby/sunny/issues" external>{{ __('Ask on GitHub') }}</flux:link>.
+                                <flux:link href="https://github.com/techenby/sunnyhome/issues" external>{{ __('Ask on GitHub') }}</flux:link>.
                             </flux:text>
                         </div>
 

@@ -7,7 +7,7 @@
             SunnyHome is a family dashboard operated by TechEnby ("we", "us"). This policy explains what
             information we collect when you use sunnyhome.app and the SunnyHome mobile apps, and what we do with it.
             SunnyHome is open source, so you can also read
-            <flux:link href="https://github.com/techenby/sunny">the code</flux:link> to see exactly how your data is handled.
+            <flux:link href="https://github.com/techenby/sunnyhome">the code</flux:link> to see exactly how your data is handled.
         </flux:text>
 
         <flux:heading level="2" size="lg" class="mt-10">What we collect</flux:heading>
