@@ -1,0 +1,38 @@
+<?php
+
+beforeEach(function () {
+    config(['sunny.app_url' => 'https://my.sunnyhome.app']);
+});
+
+test('sends printed qr labels and shared recipes to the app for good', function (string $path) {
+    $this->get($path)->assertStatus(301)->assertRedirect('https://my.sunnyhome.app' . $path);
+})->with([
+    '/i/01JABCDEF',
+    '/recipes/shared/abc123',
+]);
+
+test('keeps the method when something posts to an app path', function () {
+    $this->post('/mcp', ['jsonrpc' => '2.0'])->assertStatus(307)->assertRedirect('https://my.sunnyhome.app/mcp');
+    $this->post('/i/01JABCDEF')->assertStatus(308);
+});
+
+test('sends app pages to the app and keeps the query string', function (string $path) {
+    $this->get($path)->assertStatus(302)->assertRedirect('https://my.sunnyhome.app' . $path);
+})->with([
+    '/login?redirect=1',
+    '/register',
+    '/reset-password/token?email=a%40b.c',
+    '/settings/profile',
+    '/docs/users/recipes',
+    '/oauth/authorize?client_id=1',
+    '/.well-known/oauth-authorization-server',
+]);
+
+test('sends paths the site does not have to the app, like team pages', function () {
+    $this->get('/acme-household/dashboard')->assertStatus(302)->assertRedirect('https://my.sunnyhome.app/acme-household/dashboard');
+});
+
+test('leaves site pages and the control panel alone', function () {
+    $this->get('/privacy')->assertOk();
+    $this->get('/cp')->assertRedirect('/cp/auth/login');
+});

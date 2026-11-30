@@ -1,0 +1,4 @@
+title: Alternatives
+route: '/alternatives/{slug}'
+template: alternatives/show
+sort_dir: asc

@@ -15,6 +15,13 @@ processes:
     auto_restart: false
     restart_when_changed: []
     env: {}
+  'S: Dev':
+    command: npm run dev
+    working_dir: /Users/techenby/Sites/Personal/sunny/site
+    auto_start: false
+    auto_restart: false
+    restart_when_changed: []
+    env: {}
   'M: Run iPhone':
     command: php artisan native:run ios 00008150-0010688234B8C01C
     working_dir: /Users/techenby/Sites/Personal/sunny/mobile

@@ -26,7 +26,8 @@ SunnyHome keeps a family's recipes, lists, routines, calendars, and everything i
 
 | Directory | What's inside |
 | --- | --- |
-| [`web/`](web) | The Laravel app behind sunnyhome.app, including the kiosk, API, and MCP server. |
+| [`web/`](web) | The Laravel app behind my.sunnyhome.app, including the kiosk, API, and MCP server. |
+| [`site/`](site) | The Statamic website at sunnyhome.app: the landing page, comparison pages, costs, and legal pages. |
 | [`mobile/`](mobile) | The NativePHP mobile app. |
 
 ## Running it locally

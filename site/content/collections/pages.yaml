@@ -1,0 +1,7 @@
+title: Pages
+structure:
+  root: true
+  max_depth: 1
+route: '{parent_uri}/{slug}'
+propagate: true
+sort_dir: asc
