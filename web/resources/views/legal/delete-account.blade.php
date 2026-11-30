@@ -1,7 +1,7 @@
 <x-layouts::guest>
     <div class="max-w-3xl">
         <flux:heading level="1" size="xl">Delete your SunnyHome account</flux:heading>
-        <flux:text class="mt-2">Last updated November 16, 2026</flux:text>
+        <flux:text class="mt-2">Last updated November 29, 2026</flux:text>
 
         <flux:text size="lg" class="mt-4">
             SunnyHome is a family dashboard operated by TechEnby ("we", "us"). You can delete your SunnyHome account
@@ -11,7 +11,7 @@
 
         <flux:heading level="2" size="lg" class="mt-10">In the mobile app</flux:heading>
         <ol class="mt-4 list-decimal space-y-2 ps-5 text-base text-zinc-500 dark:text-white/70 [&_strong]:font-medium [&_strong]:text-zinc-800 dark:[&_strong]:text-white">
-            <li>Open SunnyHome and tap <strong>Preferences</strong> (the gear at the top of the Summary screen).</li>
+            <li>Open SunnyHome and tap <strong>Settings</strong> (the gear at the top of the Summary screen).</li>
             <li>Tap <strong>Delete account</strong>.</li>
             <li>Enter your password and tap <strong>Delete my account</strong>.</li>
         </ol>
@@ -59,7 +59,7 @@
         <ul class="mt-4 list-disc space-y-2 ps-5 text-base text-zinc-500 dark:text-white/70 [&_strong]:font-medium [&_strong]:text-zinc-800 dark:[&_strong]:text-white">
             <li><strong>Shared team content:</strong> recipes, inventory, photos, lists, routines, and anything else you added to a team you share stays with that team, so its other members can keep using it.</li>
             <li><strong>Crash reports:</strong> if you chose to share crash reports from the mobile app, NativeWatch keeps them for up to 90 days. Email us to have them deleted sooner.</li>
-            <li><strong>Email records:</strong> when you delete your account, we ask Bento, the service we use to send email, to delete your name and email address. Bento may keep some records it needs for legal or security reasons.</li>
+            <li><strong>Email records:</strong> when you delete your account, we ask Bento, the service that keeps our mailing list, to delete your name and email address. Bento may keep some records it needs for legal or security reasons.</li>
         </ul>
 
         <flux:text size="lg" class="mt-10">

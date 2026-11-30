@@ -101,7 +101,7 @@
                                     {{ __('Everything at a glance') }}
                                 </dt>
                                 <dd class="mt-2 text-base/7 text-pretty text-zinc-600 dark:text-zinc-400">
-                                    {{ __('The calendar, routines, lists, and meal plan are one tap apart, with the local weather always in view.') }}
+                                    {{ __('The calendar, routines, and lists are one tap apart, with the local weather always in view.') }}
                                 </dd>
                             </div>
                             <div>
@@ -147,7 +147,7 @@
                                         {{ __('Scan a label, see the bin') }}
                                     </dt>
                                     <dd class="mt-2 text-base/7 text-pretty text-zinc-600 dark:text-zinc-400">
-                                        {{ __('Point your camera at any Sunny QR label to open that location, bin, or item.') }}
+                                        {{ __('Point your camera at any SunnyHome QR label to open that location, bin, or item.') }}
                                     </dd>
                                 </div>
                                 <div>
@@ -185,7 +185,7 @@
                                 {{ __('Ask your assistant to handle it') }}
                             </flux:heading>
                             <flux:text size="xl" class="mt-6 max-w-[48ch] text-pretty">
-                                {{ __('SunnyHome has a built-in MCP server. Connect Claude or any other assistant that supports MCP, sign in once, and it can work with your household for you.') }}
+                                {{ __('SunnyHome has a built-in MCP server. Connect Claude or any other assistant that supports MCP, sign in once, and it can work with your household for you. It\'s optional, and nothing is shared with an assistant until you connect one.') }}
                             </flux:text>
 
                             <ul role="list" class="mt-10 flex flex-col gap-4 text-base/7 text-zinc-600 dark:text-zinc-400">
