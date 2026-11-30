@@ -1,0 +1,36 @@
+diff --git a/src/Commands/BuildIosAppCommand.php b/src/Commands/BuildIosAppCommand.php
+--- a/src/Commands/BuildIosAppCommand.php
++++ b/src/Commands/BuildIosAppCommand.php
+@@ -902,6 +902,12 @@
+     {
+ 
+         $deeplinkHost = config('nativephp.deeplink_host');
++        $deeplinkHosts = array_values(array_unique(array_filter(array_map('trim', [
++            (string) $deeplinkHost,
++            ...explode(',', (string) config('nativephp.deeplink_extra_hosts')),
++        ]))));
++        $associatedDomains = implode('', array_map(fn (string $host): string => '
++		<string>applinks:'.$host.'</string>', $deeplinkHosts));
+         $pushNotificationsEnabled = config('nativephp.permissions.push_notifications', false);
+         $nfcEnabled = config('nativephp.permissions.nfc', false);
+ 
+@@ -922,8 +928,7 @@
+             if (! empty($deeplinkHost)) {
+                 $entitlementsContent .= '
+ 	<key>com.apple.developer.associated-domains</key>
+-	<array>
+-		<string>applinks:'.$deeplinkHost.'</string>
++	<array>'.$associatedDomains.'
+ 	</array>';
+             }
+ 
+@@ -951,8 +956,7 @@
+             if (! empty($deeplinkHost)) {
+                 $entitlementsContent .= '
+ 	<key>com.apple.developer.associated-domains</key>
+-	<array>
+-		<string>applinks:'.$deeplinkHost.'</string>
++	<array>'.$associatedDomains.'
+ 	</array>';
+             }
+ 

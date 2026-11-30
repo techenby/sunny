@@ -69,6 +69,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Extra Deeplink Hosts
+    |--------------------------------------------------------------------------
+    |
+    | More domains, comma-separated, that open the app from verified HTTPS
+    | links on iOS (applied by a local patch). Android only uses the host
+    | above.
+    |
+    */
+
+    'deeplink_extra_hosts' => env('NATIVEPHP_DEEPLINK_EXTRA_HOSTS'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Deeplink Paths
     |--------------------------------------------------------------------------
     |

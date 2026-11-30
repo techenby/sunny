@@ -1,5 +1,5 @@
 {
-    "_hash": "cb01e712d74b843c702abbd197e8fd4946435ae3c6a7e9d72dcfdabbd14a04ae",
+    "_hash": "6889bb280ea718aa5835e7c07ae1ab0b37921be0464dfb74e95363bd31a670c8",
     "patches": {
         "nativephp/mobile-camera": [
             {
@@ -88,7 +88,7 @@
             },
             {
                 "package": "nativephp/mobile",
-                "description": "iOS: ship a PrivacyInfo.xcprivacy declaring the required-reason APIs the PHP runtime, NativePHP and its plugins use, the account data and content Sunny syncs to sunnyhome.app, and the crash and diagnostic data NativeWatch collects",
+                "description": "iOS: ship a PrivacyInfo.xcprivacy declaring the required-reason APIs the PHP runtime, NativePHP and its plugins use, the account data and content the app syncs to my.sunnyhome.app, and the crash and diagnostic data NativeWatch collects",
                 "url": "patches/nativephp-mobile-ios-privacy-manifest.patch",
                 "sha256": "4f303c276ba0d2a104e9d27de4ef8a6f92066a1c03f63a9a267cef4efc6876cf",
                 "depth": 1,
@@ -101,6 +101,16 @@
                 "description": "iOS: build the app icon from the Icon Composer file set in nativephp.ios_icon so iOS 26 gets the Liquid Glass light, dark and tinted variants",
                 "url": "patches/nativephp-mobile-ios-icon-composer.patch",
                 "sha256": "cd0742065e808d36aeaf756b606cb8e4e03c5b15dd49d2f8d2baf460ec9ea482",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            },
+            {
+                "package": "nativephp/mobile",
+                "description": "iOS: claim the hosts in nativephp.deeplink_extra_hosts for universal links too, so links on sunnyhome.app and my.sunnyhome.app both open the app",
+                "url": "patches/nativephp-mobile-ios-extra-deeplink-hosts.patch",
+                "sha256": "f023b4250d178c2b04a995ad1cce323cece7cc95de9328b6a4753eb217dccb32",
                 "depth": 1,
                 "extra": {
                     "provenance": "root"
