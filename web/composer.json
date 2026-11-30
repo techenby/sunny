@@ -30,6 +30,7 @@
         "livewire/livewire": "^4.1",
         "nunomaduro/essentials": "^1.2",
         "petebishwhip/laradocs": "^1.0",
+        "resend/resend-php": "^1.19",
         "sabre/vobject": "^5.0",
         "saloonphp/laravel-plugin": "^5.0",
         "saloonphp/saloon": "^4.0"

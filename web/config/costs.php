@@ -17,7 +17,8 @@ return [
     'services' => [
         'Domain (sunnyhome.app)' => null,
         'Nightwatch monitoring' => null,
-        'Bento email' => null,
+        'Resend email' => null,
+        'Bento newsletter' => null,
         'Apple Developer Program' => null,
     ],
 

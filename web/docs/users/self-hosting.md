@@ -97,9 +97,8 @@ server in between.
 allow an AI assistant to connect stores more than a browser cookie can hold,
 and selecting **Allow access** fails.
 
-Cloud has a built-in email resource, but it sends with Resend's PHP library,
-which SunnyHome doesn't include. Use your provider's SMTP settings instead.
-Resend also offers SMTP.
+If you use Resend, you can skip the SMTP settings: set `MAIL_MAILER` to
+`resend` and `RESEND_API_KEY` to your Resend API key instead.
 
 ### Create the AI assistant keys
 
@@ -175,7 +174,7 @@ without them.
 | `OPENWEATHER_API_KEY` | The weather tile on the kiosk, from [OpenWeather](https://openweathermap.org/api). |
 | `MAPBOX_API_KEY` | Address suggestions when you set the kiosk's location, from [Mapbox](https://www.mapbox.com). |
 
-sunnyhome.app also uses Bento for email and page views. Leave the `BENTO_*`
+sunnyhome.app also uses Bento for its mailing list and page views. Leave the `BENTO_*`
 variables unset; SunnyHome skips Bento when they're empty.
 
 ## Keep costs down
