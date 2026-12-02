@@ -6,6 +6,8 @@ use Saloon\Http\Response;
 
 final readonly class ServerResult
 {
+    public const string TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a minute and try again.';
+
     public function __construct(
         public ServerOutcome $outcome,
         public mixed $value = null,
@@ -32,7 +34,7 @@ final readonly class ServerResult
             ServerOutcome::Locked => SunnyTokenStore::LOCKED,
             ServerOutcome::Unconfirmed => $unconfirmed ?? $fallback,
             ServerOutcome::Refused => $statuses[$this->status()] ?? match ($this->status()) {
-                429 => 'Too many attempts. Please wait a minute and try again.',
+                429 => self::TOO_MANY_ATTEMPTS,
                 default => $fallback,
             },
             default => $fallback,

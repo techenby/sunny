@@ -46,7 +46,6 @@ class DeleteAccount extends Component
             ServerOutcome::Offline => 'Unable to connect to the server. Your account was not deleted.',
             default => $result->message('The server is unavailable right now. Your account was not deleted.', [
                 422 => $result->firstError() ?? 'The server couldn’t delete your account.',
-                429 => 'Too many attempts. Please wait before trying again.',
             ]),
         };
 

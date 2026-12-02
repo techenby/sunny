@@ -119,7 +119,6 @@ trait SharesRecipe
             failed: $this->shareFailure($result->message('The server couldn’t change the link right now.', [
                 403 => 'You no longer have permission to share this recipe.',
                 404 => $recipe['name'].' is no longer on the server.',
-                429 => 'Too many attempts. Please wait before trying again.',
             ], unconfirmed: 'The server didn’t confirm the change.')),
             unsent: ProblemNote::unsent('Still sending this recipe', 'It needs to reach the server before it can have a link. '.$this->shareAfterwards()),
             offline: ProblemNote::offline($this->shareAfterwards()),

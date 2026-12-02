@@ -19,7 +19,6 @@ trait DescribesCalendarFeedFailures
                 403 => 'You can’t change this team’s calendars.',
                 404 => 'This calendar has already been removed.',
                 422 => $result->firstError() ?? 'Check the form and try again.',
-                429 => 'Too many attempts. Please wait before trying again.',
             ], unconfirmed: 'The server sent back something unexpected. Try again in a moment.'),
         };
     }

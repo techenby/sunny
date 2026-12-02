@@ -269,7 +269,6 @@ class InventoryItemDetail extends Component
                     403 => 'You no longer have permission to add things to this team.',
                     404 => $this->item['name'].' is no longer on the server.',
                     422 => $result->firstError() ?? 'The server couldn’t make copies.',
-                    429 => 'Too many attempts. Please wait before trying again.',
                 ], unconfirmed: 'The server didn’t confirm the copies.')),
                 unsent: ProblemNote::unsent('Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first. Nothing’s been copied yet.'),
             );

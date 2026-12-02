@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Http\Integrations\Sunny\Requests\GetSharedRecipeRequest;
+use App\Http\Integrations\Sunny\ServerResult;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use Illuminate\Auth\AuthenticationException;
 use JsonException;
@@ -29,7 +30,7 @@ class OpenSharedRecipe
             return match ($exception->getResponse()->status()) {
                 404 => ['status' => 'gone'],
                 401 => ['status' => 'error', 'message' => 'The server didn’t accept this phone’s sign-in. Sign out and back in, then try again.'],
-                429 => ['status' => 'error', 'message' => 'Too many attempts. Please wait before trying again.'],
+                429 => ['status' => 'error', 'message' => ServerResult::TOO_MANY_ATTEMPTS],
                 default => ['status' => 'error', 'message' => 'The server is unavailable right now. Try again in a moment.'],
             };
         } catch (AuthenticationException) {

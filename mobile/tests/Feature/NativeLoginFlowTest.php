@@ -49,7 +49,7 @@ it('shows login errors without navigating or saving credentials', function (int 
     Native::fakeBridge()->assertNotCalled('SecureStorage.Set');
 })->with([
     [422, 'Check your email and password and try again.'],
-    [429, 'Too many attempts. Please wait before trying again.'],
+    [429, 'Too many attempts. Please wait a minute and try again.'],
     [500, 'The server is unavailable right now. Please try again.'],
 ]);
 

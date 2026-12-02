@@ -112,7 +112,6 @@ trait MovesItemToTeam
                     403 => 'You no longer have permission to move things in '.($this->teamName() ?? 'this team').'.',
                     404 => $item['name'].' isn’t in '.($this->teamName() ?? 'this team').' on the server anymore.',
                     422 => $teams[$to->id].' isn’t one of your teams anymore.',
-                    429 => 'Too many attempts. Please wait before trying again.',
                 ], unconfirmed: 'The server didn’t confirm the move.')),
                 unsent: ProblemNote::unsent('Still sending your changes', 'The server moves what it has, so your latest changes need to reach it first. Nothing’s been moved yet.'),
             );

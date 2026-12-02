@@ -108,7 +108,6 @@ trait CopiesRecipeToTeam
                 403 => 'You no longer have permission to copy this recipe.',
                 404 => $recipe['name'].' is no longer on the server.',
                 422 => $teams[$to->id].' isn’t one of your teams anymore.',
-                429 => 'Too many attempts. Please wait before trying again.',
             ], unconfirmed: 'The server didn’t confirm the copy.')),
             unsent: ProblemNote::unsent('Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first. Nothing’s been copied yet.'),
         );
