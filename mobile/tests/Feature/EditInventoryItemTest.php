@@ -1,8 +1,9 @@
 <?php
 
 use App\Enums\ItemType;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
-use App\Models\PendingWrite;
+use App\Models\Item;
 use App\NativeComponents\EditInventoryItem;
 use Native\Mobile\Testing\Native;
 use Saloon\Http\Faking\MockResponse;
@@ -80,7 +81,7 @@ it('keeps the item edit queued on the phone when Sunny rejects the session', fun
         ->assertSet('error', '')
         ->assertWentBack();
 
-    expect(PendingWrite::sole()->error)->toBeNull();
+    expect(app(LocalChanges::class)->queued(Item::class, 8))->toBe(['error' => null]);
 });
 
 it('explains when the item does not exist', function () {

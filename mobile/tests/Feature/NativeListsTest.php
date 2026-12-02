@@ -1,16 +1,20 @@
 <?php
 
 use App\Enums\ChecklistType;
+use App\Http\Integrations\Sunny\LocalChanges;
+use App\Http\Integrations\Sunny\Requests\ChecklistActionRequest;
+use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SunnyWrites;
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
-use App\Models\PendingWrite;
 use App\Models\Team;
 use App\NativeComponents\CreateList;
 use App\NativeComponents\EditList;
 use App\NativeComponents\ListDetail;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Testing\Native;
+use Saloon\Http\Faking\MockResponse;
 use Victorycodedev\ToastKit\Events\ToastActionPressed;
 
 beforeEach(fn () => seedSunnyData());
@@ -107,14 +111,12 @@ it('checks and unchecks an item on the phone and queues it for Sunny', function 
         ->assertSee('Shopping · 2 of 3 done');
 
     expect(ChecklistItem::find(1)->completed_at)->not->toBeNull()
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'payload'))->toBe([
-            'resource' => 'checklist_items', 'record_id' => 1, 'payload' => ['completed' => true, 'checklist_id' => 1],
-        ]);
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 1))->toBe(['error' => null]);
 
     $screen->tap('list-item-1')->assertSee('Shopping · 1 of 3 done');
 
     expect(ChecklistItem::find(1)->completed_at)->toBeNull()
-        ->and(PendingWrite::sole()->payload['completed'])->toBeFalse();
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 1))->toBe(['error' => null]);
 });
 
 it('opens an item’s link in the in-app browser', function () {
@@ -142,7 +144,7 @@ it('adds an item to the end of the list from the keyboard', function () {
 
     expect(array_column($screen->get('items'), 'name'))->toBe(['Milk', 'Eggs', 'Bread', 'Coffee'])
         ->and(ChecklistItem::find(-1)->only('checklist_id', 'name', 'position'))->toBe(['checklist_id' => 1, 'name' => 'Coffee', 'position' => 4])
-        ->and(PendingWrite::sole()->client_uuid)->not->toBeNull();
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, -1))->toBe(['error' => null]);
 });
 
 it('adds the typed item with the add button', function () {
@@ -159,7 +161,8 @@ it('ignores a blank item and rejects one that is too long', function () {
         ->submit('list-new-item', str_repeat('a', 256))
         ->assertSee('The item is too long (255 characters max).');
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(ChecklistItem::where('checklist_id', 1)->count())->toBe(3)
+        ->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeFalse();
 });
 
 it('renames an item from the keyboard without changing whether it is checked', function () {
@@ -175,9 +178,8 @@ it('renames an item from the keyboard without changing whether it is checked', f
 
     expect(array_column($screen->get('items'), 'name'))->toBe(['Milk', 'Free-range eggs', 'Bread'])
         ->and(ChecklistItem::find(2)->completed_at)->not->toBeNull()
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'payload'))->toBe([
-            'resource' => 'checklist_items', 'record_id' => 2, 'payload' => ['name' => 'Free-range eggs', 'checklist_id' => 1],
-        ]);
+        ->and(ChecklistItem::find(2)->name)->toBe('Free-range eggs')
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 2))->toBe(['error' => null]);
 });
 
 it('edits an item in a sheet and leaves the add bar where it was', function (string $platform) {
@@ -216,8 +218,8 @@ it('renames an item that has not reached Sunny yet as part of creating it', func
         ->press('editItem(-1)')
         ->submit('list-edit-name', 'Coffee');
 
-    expect(PendingWrite::sole()->only('record_id', 'payload'))->toBe(['record_id' => -1, 'payload' => ['checklist_id' => 1, 'name' => 'Coffee']])
-        ->and(PendingWrite::sole()->client_uuid)->not->toBeNull();
+    expect(ChecklistItem::where('checklist_id', 1)->orderBy('position')->pluck('name', 'id')->all())->toBe([1 => 'Milk', 2 => 'Eggs', 3 => 'Bread', -1 => 'Coffee'])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, -1))->toBe(['error' => null]);
 });
 
 it('cancels an edit or an unchanged name without queueing anything', function () {
@@ -236,7 +238,7 @@ it('cancels an edit or an unchanged name without queueing anything', function ()
         ->submit('list-edit-name', 'Milk')
         ->assertSet('editingItemId', null);
 
-    expect(ChecklistItem::find(1)->name)->toBe('Milk')->and(PendingWrite::count())->toBe(0);
+    expect(ChecklistItem::find(1)->name)->toBe('Milk')->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeFalse();
 });
 
 it('keeps editing when the new name is blank or too long', function (string $name, string $message) {
@@ -246,7 +248,7 @@ it('keeps editing when the new name is blank or too long', function (string $nam
         ->assertSee($message)
         ->assertSet('editingItemId', 1);
 
-    expect(ChecklistItem::find(1)->name)->toBe('Milk')->and(PendingWrite::count())->toBe(0);
+    expect(ChecklistItem::find(1)->name)->toBe('Milk')->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeFalse();
 })->with([
     'blank' => ['   ', 'Give the item a name.'],
     'too long' => [str_repeat('a', 256), 'The item is too long (255 characters max).'],
@@ -256,19 +258,22 @@ it('removes an item and queues its deletion', function () {
     $screen = Native::visit('/lists/1')->press('removeItem(3)')->assertDontSee('Bread');
 
     expect(ChecklistItem::find(3))->toBeNull()
-        ->and(PendingWrite::sole()->only('record_id', 'deletes', 'payload'))->toBe(['record_id' => 3, 'deletes' => true, 'payload' => ['checklist_id' => 1]])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 3))->toBe(['error' => null])
         ->and(array_column($screen->get('items'), 'name'))->toBe(['Milk', 'Eggs']);
 });
 
 it('removes an item that never reached Sunny without queueing anything', function () {
     Native::visit('/lists/1')->submit('list-new-item', 'Coffee')->press('removeItem(-1)')->assertDontSee('Coffee');
 
-    expect(ChecklistItem::find(-1))->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(ChecklistItem::find(-1))->toBeNull()->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeFalse();
 });
 
 it('flags an item change Sunny refused', function () {
+    Native::fakeBridge()->respondTo('SecureStorage.Get', ['value' => 'saved-token']);
+    Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 404)]);
+
     Native::visit('/lists/1')->tap('list-item-1');
-    PendingWrite::sole()->update(['error' => 'This record or team is no longer on the server.']);
+    app(SunnyWrites::class)->push();
 
     Native::visit('/lists/1')->assertSee('Not saved. This record or team is no longer on the server.');
 });
@@ -334,7 +339,8 @@ it('adds an item with a link to a wish list', function () {
 
     expect($screen->get('items')[0])->toMatchArray(['name' => 'Wool slippers', 'url' => 'https://www.llbean.com/wicked-good-slippers'])
         ->and(ChecklistItem::find(-1)->url)->toBe('https://www.llbean.com/wicked-good-slippers')
-        ->and(PendingWrite::sole()->payload)->toBe(['checklist_id' => 3, 'name' => 'Wool slippers', 'url' => 'https://www.llbean.com/wicked-good-slippers']);
+        ->and(ChecklistItem::find(-1)->only('checklist_id', 'name'))->toBe(['checklist_id' => 3, 'name' => 'Wool slippers'])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, -1))->toBe(['error' => null]);
 });
 
 it('adds an item without a link to a wish list', function () {
@@ -344,8 +350,8 @@ it('adds an item without a link to a wish list', function () {
         ->assertSet('newItem', '')
         ->assertSee('Concert tickets');
 
-    expect(ChecklistItem::find(-1)->url)->toBeNull()
-        ->and(PendingWrite::sole()->payload)->toBe(['checklist_id' => 3, 'name' => 'Concert tickets']);
+    expect(ChecklistItem::find(-1)->only('checklist_id', 'name', 'url'))->toBe(['checklist_id' => 3, 'name' => 'Concert tickets', 'url' => null])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, -1))->toBe(['error' => null]);
 });
 
 it('refuses a link that isn’t a web address', function (string $url) {
@@ -356,7 +362,8 @@ it('refuses a link that isn’t a web address', function (string $url) {
         ->assertSet('newItem', 'Wool slippers')
         ->assertSee('That’s not a web address. Try one like lego.com');
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(ChecklistItem::where('checklist_id', 3)->count())->toBe(0)
+        ->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 3))->toBeFalse();
 })->with([
     'words' => ['llbean slippers'],
     'no dot in the host' => ['llbean'],
@@ -374,7 +381,7 @@ it('adds https:// to a link typed without one', function (string $typed, string 
         ->assertSee('lego.com');
 
     expect(ChecklistItem::find(-1)->url)->toBe($saved)
-        ->and(PendingWrite::sole()->payload['url'])->toBe($saved);
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, -1))->toBe(['error' => null]);
 })->with([
     'a bare domain' => ['lego.com', 'https://lego.com'],
     'a domain with a path' => ['lego.com/product/123', 'https://lego.com/product/123'],
@@ -422,7 +429,8 @@ it('waits for the rest of a web address before calling it wrong', function () {
         ->set('newItemUrl', 'https://www.llbean.com')
         ->assertSet('linkError', '');
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(ChecklistItem::where('checklist_id', 3)->count())->toBe(0)
+        ->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 3))->toBeFalse();
 });
 
 it('clears a typed link', function () {
@@ -448,9 +456,8 @@ it('edits an item’s name and link', function () {
         ->assertSee('Lego Botanical set');
 
     expect($screen->get('items')[0])->toMatchArray(['url' => 'https://www.lego.com/product/orchid-10311', 'domain' => 'lego.com'])
-        ->and(PendingWrite::sole()->only('record_id', 'payload'))->toBe([
-            'record_id' => 5, 'payload' => ['name' => 'Lego Botanical set', 'url' => 'https://www.lego.com/product/orchid-10311', 'checklist_id' => 3],
-        ]);
+        ->and(ChecklistItem::find(5)->only('checklist_id', 'name', 'url'))->toBe(['checklist_id' => 3, 'name' => 'Lego Botanical set', 'url' => 'https://www.lego.com/product/orchid-10311'])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 5))->toBe(['error' => null]);
 });
 
 it('adds a link to an item on a wish list but not on other lists', function () {
@@ -463,7 +470,7 @@ it('adds a link to an item on a wish list but not on other lists', function () {
         ->tap('list-edit-save');
 
     expect(ChecklistItem::find(5)->url)->toBe('https://fieldnotesbrand.com')
-        ->and(PendingWrite::sole()->payload)->toBe(['url' => 'https://fieldnotesbrand.com', 'checklist_id' => 3]);
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 5))->toBe(['error' => null]);
 
     Native::visit('/lists/1')
         ->press('editItem(3)')
@@ -479,7 +486,7 @@ it('keeps editing when the new link isn’t a web address', function () {
         ->tap('list-edit-save')
         ->assertSet('editingItemId', 1);
 
-    expect(ChecklistItem::find(1)->url)->toBe('https://www.example.com/oat-milk')->and(PendingWrite::count())->toBe(0);
+    expect(ChecklistItem::find(1)->url)->toBe('https://www.example.com/oat-milk')->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeFalse();
 });
 
 it('removes an item’s link', function () {
@@ -490,7 +497,8 @@ it('removes an item’s link', function () {
         ->assertDontSee('example.com');
 
     expect($screen->get('items')[0])->toMatchArray(['name' => 'Milk', 'url' => null, 'domain' => null])
-        ->and(PendingWrite::sole()->payload)->toBe(['url' => null, 'checklist_id' => 1]);
+        ->and(ChecklistItem::find(1)->url)->toBeNull()
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 1))->toBe(['error' => null]);
 });
 
 it('removes the item being edited and closes the edit', function () {
@@ -501,7 +509,7 @@ it('removes the item being edited and closes the edit', function () {
         ->assertDontSee('Edit item')
         ->assertDontSee('Milk');
 
-    expect(PendingWrite::sole()->only('record_id', 'deletes'))->toBe(['record_id' => 1, 'deletes' => true]);
+    expect(ChecklistItem::find(1))->toBeNull()->and(app(LocalChanges::class)->queued(ChecklistItem::class, 1))->toBe(['error' => null]);
 });
 
 it('closes the edit when its item is removed as done, and keeps it open otherwise', function () {
@@ -531,7 +539,7 @@ it('asks before deleting a list', function () {
         ->emitNative(ButtonPressed::class, ['index' => 0, 'label' => 'Cancel', 'id' => 'delete-list'])
         ->assertNoNavigation();
 
-    expect(Checklist::find(1))->not->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(Checklist::find(1))->not->toBeNull()->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeFalse();
 });
 
 it('deletes a list and its items once confirmed', function () {
@@ -543,7 +551,7 @@ it('deletes a list and its items once confirmed', function () {
 
     expect(Checklist::find(1))->toBeNull()
         ->and(ChecklistItem::where('checklist_id', 1)->count())->toBe(0)
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'deletes'))->toBe(['resource' => 'checklists', 'record_id' => 1, 'deletes' => true]);
+        ->and(app(LocalChanges::class)->queued(Checklist::class, 1))->toBe(['error' => null]);
     Native::visit('/lists')->assertDontSee('Groceries');
 });
 
@@ -600,7 +608,7 @@ it('keeps done items when the removal is cancelled', function () {
         ->emitNative(ButtonPressed::class, ['index' => 0, 'label' => 'Cancel', 'id' => 'remove-done'])
         ->assertSee('Eggs');
 
-    expect(ChecklistItem::find(2))->not->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(ChecklistItem::find(2))->not->toBeNull()->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeFalse();
 });
 
 it('removes done items on the phone straight away and queues one clear for Sunny', function () {
@@ -614,10 +622,9 @@ it('removes done items on the phone straight away and queues one clear for Sunny
         ->assertMissingElement('top_bar_action', listDetailRef('remove-done'));
 
     expect(array_column($screen->get('items'), 'name'))->toBe(['Bread'])
-        ->and(PendingWrite::orderBy('id')->get()->map->only('resource', 'record_id', 'deletes')->all())->toBe([
-            ['resource' => 'checklist_items', 'record_id' => 1, 'deletes' => true],
-            ['resource' => 'checklist_clears', 'record_id' => 1, 'deletes' => false],
-        ]);
+        ->and(ChecklistItem::where('checklist_id', 1)->pluck('name')->all())->toBe(['Bread'])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 1))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeTrue();
 });
 
 it('unchecks every item without asking, and offers to undo it in a toast', function () {
@@ -635,19 +642,16 @@ it('unchecks every item without asking, and offers to undo it in a toast', funct
         ->assertAccessible();
 
     expect(array_column($screen->get('items'), 'completed'))->toBe([false, false, false])
-        ->and(PendingWrite::orderBy('id')->get()->map->only('resource', 'record_id', 'payload')->all())->toBe([
-            ['resource' => 'checklist_items', 'record_id' => 1, 'payload' => ['completed' => false, 'checklist_id' => 1]],
-            ['resource' => 'checklist_resets', 'record_id' => 1, 'payload' => []],
-        ]);
+        ->and(ChecklistItem::where('checklist_id', 1)->whereNotNull('completed_at')->count())->toBe(0)
+        ->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeTrue();
 
     $screen->emitNative(ToastActionPressed::class, ['toastId' => 'unchecked', 'actionId' => 'undo-uncheck', 'data' => ['list' => 1, 'items' => [1, 2]]])
         ->assertSee('Shopping · 2 of 3 done');
 
     expect(array_column($screen->get('items'), 'completed'))->toBe([true, true, false])
-        ->and(PendingWrite::orderBy('id')->get()->map->only('resource', 'record_id', 'payload')->all())->toBe([
-            ['resource' => 'checklist_items', 'record_id' => 1, 'payload' => ['completed' => true, 'checklist_id' => 1]],
-            ['resource' => 'checklist_items', 'record_id' => 2, 'payload' => ['completed' => true, 'checklist_id' => 1]],
-        ]);
+        ->and(ChecklistItem::where('checklist_id', 1)->whereNotNull('completed_at')->orderBy('id')->pluck('id')->all())->toBe([1, 2])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 1))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 2))->toBe(['error' => null]);
 });
 
 it('names a single unchecked item in the toast', function () {
@@ -657,16 +661,19 @@ it('names a single unchecked item in the toast', function () {
 });
 
 it('re-ticks the items with a queued change once the reset has gone out', function () {
-    $screen = Native::visit('/lists/1')->tap('uncheck-all');
+    Native::fakeBridge()->respondTo('SecureStorage.Get', ['value' => 'saved-token']);
+    Saloon::fake([ChecklistActionRequest::class => MockResponse::make(['data' => ['id' => 1, 'items' => []]])]);
 
-    PendingWrite::query()->where('resource', 'checklist_resets')->delete();
+    $screen = Native::visit('/lists/1')->tap('uncheck-all');
+    app(SunnyWrites::class)->push();
+
+    expect(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeFalse();
 
     $screen->emitNative(ToastActionPressed::class, ['toastId' => 'unchecked', 'actionId' => 'undo-uncheck', 'data' => ['list' => 1, 'items' => [2]]])
         ->assertSee('Shopping · 1 of 3 done');
 
-    expect(PendingWrite::orderBy('id')->get()->map->only('resource', 'record_id', 'payload')->all())->toBe([
-        ['resource' => 'checklist_items', 'record_id' => 2, 'payload' => ['completed' => true, 'checklist_id' => 1]],
-    ]);
+    expect(ChecklistItem::find(2)->completed_at)->not->toBeNull()
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 2))->toBe(['error' => null]);
 });
 
 it('ignores an undo meant for another list', function () {
@@ -676,7 +683,8 @@ it('ignores an undo meant for another list', function () {
         ->assertSee('Shopping · 0 of 3 done');
 
     expect(ChecklistItem::find(2)->completed_at)->toBeNull()
-        ->and(PendingWrite::orderBy('id')->pluck('resource')->all())->toBe(['checklist_resets']);
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 2))->toBeNull()
+        ->and(app(LocalChanges::class)->hasUnsent(Checklist::class, 1))->toBeTrue();
 });
 
 it('skips items removed or ticked again since unchecking', function () {
@@ -687,13 +695,14 @@ it('skips items removed or ticked again since unchecking', function () {
         ->press('removeItem(1)')
         ->tap('list-item-2');
 
-    $before = PendingWrite::orderBy('id')->get()->map->only('resource', 'record_id', 'payload', 'deletes', 'version')->all();
+    $before = ChecklistItem::where('checklist_id', 1)->orderBy('id')->get()->map->only('id', 'completed_at', 'completed_by')->all();
 
     $screen->emitNative(ToastActionPressed::class, ['toastId' => 'unchecked', 'actionId' => 'undo-uncheck', 'data' => ['list' => 1, 'items' => [1, 2]]])
         ->assertSee('Shopping · 1 of 2 done');
 
-    expect(PendingWrite::orderBy('id')->get()->map->only('resource', 'record_id', 'payload', 'deletes', 'version')->all())->toBe($before)
-        ->and(PendingWrite::query()->where('resource', 'checklist_resets')->exists())->toBeTrue();
+    expect(ChecklistItem::where('checklist_id', 1)->orderBy('id')->get()->map->only('id', 'completed_at', 'completed_by')->all())->toEqual($before)
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 1))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->queued(ChecklistItem::class, 2))->toBe(['error' => null]);
 });
 
 it('keeps the items in place while the menu comes and goes', function () {
@@ -749,8 +758,8 @@ it('creates a list on the phone and opens it', function () {
         ->assertSet('error', '')
         ->assertReplacedWith('/lists/-1');
 
-    expect(Checklist::find(-1)->only('team_id', 'name', 'type'))->toBe(['team_id' => 1, 'name' => 'Hardware store', 'type' => ChecklistType::Shopping])
-        ->and(PendingWrite::sole()->payload)->toBe(['name' => 'Hardware store', 'type' => 'shopping']);
+    expect(Checklist::find(-1)->only('team_id', 'name', 'type', 'user_id'))->toBe(['team_id' => 1, 'name' => 'Hardware store', 'type' => ChecklistType::Shopping, 'user_id' => null])
+        ->and(app(LocalChanges::class)->queued(Checklist::class, -1))->toBe(['error' => null]);
     Native::visit('/lists/-1')->assertSee('This list is empty.')->assertDontSee('syncing with Sunny');
 });
 
@@ -779,14 +788,19 @@ it('edits a list’s name and type', function () {
         ->assertWentBack();
 
     expect(Checklist::find(1)->only('name', 'type', 'user_id'))->toBe(['name' => 'Pantry', 'type' => ChecklistType::Todo, 'user_id' => null])
-        ->and(PendingWrite::sole()->payload)->toBe(['name' => 'Pantry', 'type' => 'todo']);
+        ->and(app(LocalChanges::class)->queued(Checklist::class, 1))->toBe(['error' => null]);
 });
 
 it('keeps a list’s owner when it is edited', function () {
     Native::visit('/lists/3/edit')->set('name', 'Gift ideas')->tap('edit-list-submit');
 
-    expect(Checklist::find(3)->user_id)->toBe(1)
-        ->and(PendingWrite::sole()->payload)->not->toHaveKey('user_id');
+    expect(Checklist::find(3)->only('name', 'user_id'))->toBe(['name' => 'Gift ideas', 'user_id' => 1]);
+
+    Native::fakeBridge()->respondTo('SecureStorage.Get', ['value' => 'saved-token']);
+    Saloon::fake([SaveRecordRequest::class => fn (): MockResponse => MockResponse::make(['data' => Checklist::find(3)->toArray()])]);
+    app(SunnyWrites::class)->push();
+
+    Saloon::assertSent(fn (SaveRecordRequest $request): bool => ! array_key_exists('user_id', $request->body()->all()));
 });
 
 it('leaves out the owner picker for a team with one member and gives them new lists', function () {
@@ -800,7 +814,7 @@ it('leaves out the owner picker for a team with one member and gives them new li
         ->assertReplacedWith('/lists/-1');
 
     expect(Checklist::find(-1)->user_id)->toBe(1)
-        ->and(PendingWrite::sole()->payload)->toBe(['name' => 'Hardware store', 'type' => 'todo', 'user_id' => 1]);
+        ->and(app(LocalChanges::class)->queued(Checklist::class, -1))->toBe(['error' => null]);
 });
 
 it('keeps a list’s owner when a team with one member edits it', function () {
@@ -808,8 +822,13 @@ it('keeps a list’s owner when a team with one member edits it', function () {
 
     Native::visit('/lists/1/edit')->assertDontSee('Belongs to')->set('name', 'Pantry')->tap('edit-list-submit');
 
-    expect(Checklist::find(1)->user_id)->toBeNull()
-        ->and(PendingWrite::sole()->payload)->not->toHaveKey('user_id');
+    expect(Checklist::find(1)->only('name', 'user_id'))->toBe(['name' => 'Pantry', 'user_id' => null]);
+
+    Native::fakeBridge()->respondTo('SecureStorage.Get', ['value' => 'saved-token']);
+    Saloon::fake([SaveRecordRequest::class => fn (): MockResponse => MockResponse::make(['data' => Checklist::find(1)->toArray()])]);
+    app(SunnyWrites::class)->push();
+
+    Saloon::assertSent(fn (SaveRecordRequest $request): bool => ! array_key_exists('user_id', $request->body()->all()));
 });
 
 it('offers the household and each member as owners of a new list', function () {
@@ -838,7 +857,7 @@ it('creates a list for the household or for one member', function (?string $tap,
     $screen->tap('create-list-submit')->assertReplacedWith('/lists/-1');
 
     expect(Checklist::find(-1)->user_id)->toBe($userId)
-        ->and(PendingWrite::sole()->payload)->toBe(['name' => 'Hardware store', 'type' => 'todo', 'user_id' => $userId]);
+        ->and(app(LocalChanges::class)->queued(Checklist::class, -1))->toBe(['error' => null]);
 })->with([
     'household' => [null, null],
     'a member' => ['create-list-owner-7', 7],
@@ -854,7 +873,7 @@ it('changes who a list belongs to', function (int $listId, string $tap, ?int $us
         ->assertWentBack();
 
     expect(Checklist::find($listId)->user_id)->toBe($userId)
-        ->and(PendingWrite::sole()->payload)->toMatchArray(['user_id' => $userId]);
+        ->and(app(LocalChanges::class)->queued(Checklist::class, $listId))->toBe(['error' => null]);
 })->with([
     'household to a member' => [1, 'edit-list-owner-7', 7],
     'member to the household' => [3, 'edit-list-owner-0', null],
@@ -882,5 +901,6 @@ it('gives a list whose owner left the team back to the household', function () {
         ->set('name', 'Gift ideas')
         ->tap('edit-list-submit');
 
-    expect(PendingWrite::sole()->payload)->toBe(['name' => 'Gift ideas', 'type' => 'wishlist', 'user_id' => null]);
+    expect(Checklist::find(3)->only('name', 'type', 'user_id'))->toBe(['name' => 'Gift ideas', 'type' => ChecklistType::Wishlist, 'user_id' => null])
+        ->and(app(LocalChanges::class)->queued(Checklist::class, 3))->toBe(['error' => null]);
 });

@@ -1,10 +1,10 @@
 <?php
 
 use App\Enums\ItemType;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Models\Item;
-use App\Models\PendingWrite;
 use App\Models\Team;
 use App\NativeComponents\CreateInventoryItem;
 use Native\Mobile\Events\Camera\PhotoTaken;
@@ -471,5 +471,20 @@ it('keeps the new item queued on the phone when Sunny rejects the session', func
         ->assertSet('error', '')
         ->assertReplacedWith('/inventory/-1');
 
-    expect(PendingWrite::sole()->error)->toBeNull();
+    expect(app(LocalChanges::class)->queued(Item::class, -1))->toBe(['error' => null]);
+});
+
+it('keeps nothing when a photo can’t be kept, and saves once the photo is removed', function () {
+    $screen = Native::visit('/inventory/create')
+        ->set('name', 'Hammer')
+        ->emitNative(PhotoTaken::class, ['path' => '/tmp/cleared-by-the-system.jpg'])
+        ->tap('create-item-submit')
+        ->assertSet('error', 'Choose the photo again; its file is no longer available.')
+        ->assertNoNavigation();
+
+    expect(Item::where('name', 'Hammer')->exists())->toBeFalse();
+
+    $screen->tap('create-item-photo-0-remove')->tap('create-item-submit')->assertReplacedWith('/inventory/-1');
+
+    expect(Item::find(-1)->name)->toBe('Hammer');
 });

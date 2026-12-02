@@ -8,7 +8,6 @@ use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySync;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyWrites;
-use App\Models\PendingWrite;
 use App\Models\Routine;
 use App\Models\RoutineOccurrence;
 use App\Models\RoutineOccurrenceStep;
@@ -167,8 +166,8 @@ it('ticks a step off on the phone, then sends it to Sunny', function (): void {
     Saloon::assertSent(fn (UpdateRoutineStepRequest $request): bool => $request->resolveEndpoint() === '/teams/family/routine-occurrences/1/steps/12'
         && $request->getMethod() === Method::PATCH
         && $request->body()->all() === ['completed' => true]);
-    expect(PendingWrite::count())->toBe(0)
-        ->and(RoutineOccurrenceStep::find(12)->completed_at->toIso8601String())->toBe('2026-09-30T14:00:00+00:00');
+    expect(RoutineOccurrenceStep::find(12)->completed_at->toIso8601String())->toBe('2026-09-30T14:00:00+00:00')
+        ->and(app(SunnySyncCoordinator::class)->isDue())->toBeFalse();
 });
 
 it('unticks a completed step', function (): void {
@@ -189,8 +188,12 @@ it('keeps a tick on the phone until Sunny can be reached', function (): void {
     Native::visit('/today')->tap('routine-step-12');
 
     expect(RoutineOccurrenceStep::find(12)->isCompleted())->toBeTrue()
-        ->and(PendingWrite::sole())->resource->toBe('routine_occurrence_steps')->error->toBeNull()
         ->and(app(SunnySyncCoordinator::class)->isDue())->toBeTrue();
+
+    Saloon::fake([UpdateRoutineStepRequest::class => routineStepResponse(12, '2026-09-30T14:00:00.000000Z')]);
+    app(SunnyWrites::class)->push();
+
+    Saloon::assertSent(fn (UpdateRoutineStepRequest $request): bool => $request->body()->all() === ['completed' => true]);
 });
 
 it('drops a tick Sunny refuses so the next download restores the step', function (int $status): void {
@@ -198,16 +201,19 @@ it('drops a tick Sunny refuses so the next download restores the step', function
 
     Native::visit('/today')->tap('routine-step-12');
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(app(SunnySyncCoordinator::class)->isDue())->toBeFalse();
 })->with([403, 404, 422]);
 
 it('sends only the latest tick when a step is tapped again before it is sent', function (): void {
     app(SunnyOutbox::class)->queueRoutineStep(12, true);
     app(SunnyOutbox::class)->queueRoutineStep(12, false);
 
-    expect(PendingWrite::sole())
-        ->version->toBe(2)
-        ->payload->toBe(['routine_occurrence_id' => 1, 'completed' => false]);
+    Saloon::fake([UpdateRoutineStepRequest::class => routineStepResponse(12, null)]);
+    app(SunnyWrites::class)->push();
+
+    Saloon::assertSentCount(1);
+    Saloon::assertSent(fn (UpdateRoutineStepRequest $request): bool => $request->body()->all() === ['completed' => false]);
+    expect(RoutineOccurrenceStep::find(12)->completed_at)->toBeNull();
 });
 
 it('keeps a waiting tick when a download lands before it is sent', function (): void {
@@ -439,8 +445,8 @@ it('ticks a step off on a past day straight away', function (): void {
 
     Saloon::assertSent(fn (UpdateRoutineStepRequest $request): bool => $request->resolveEndpoint() === '/teams/family/routine-occurrences/4/steps/42'
         && $request->body()->all() === ['completed' => true]);
-    expect(PendingWrite::count())->toBe(0)
-        ->and(RoutineOccurrenceStep::find(42)->completed_at->toIso8601String())->toBe('2026-09-29T21:00:00+00:00');
+    expect(RoutineOccurrenceStep::find(42)->completed_at->toIso8601String())->toBe('2026-09-29T21:00:00+00:00')
+        ->and(app(SunnySyncCoordinator::class)->isDue())->toBeFalse();
 });
 
 it('sends a past day’s tick to that day once Sunny can be reached', function (): void {
@@ -455,7 +461,7 @@ it('sends a past day’s tick to that day once Sunny can be reached', function (
         ->tap('routine-step-42')
         ->assertSee('Ticked off just now');
 
-    expect(PendingWrite::sole())->payload->toBe(['routine_occurrence_id' => 4, 'completed' => true]);
+    expect(RoutineOccurrenceStep::find(42)->isCompleted())->toBeTrue();
 
     Saloon::fake([
         SyncRequest::class => MockResponse::make([
@@ -467,14 +473,14 @@ it('sends a past day’s tick to that day once Sunny can be reached', function (
 
     expect(RoutineOccurrence::where('due_on', $yesterday)->exists())->toBeTrue()
         ->and(RoutineOccurrenceStep::find(42)->isCompleted())->toBeTrue()
-        ->and(PendingWrite::count())->toBe(1);
+        ->and(app(SunnySyncCoordinator::class)->isDue())->toBeTrue();
 
     Saloon::fake([UpdateRoutineStepRequest::class => routineStepResponse(42, '2026-09-29T21:00:00.000000Z')]);
     app(SunnyWrites::class)->push();
 
     Saloon::assertSent(fn (UpdateRoutineStepRequest $request): bool => $request->resolveEndpoint() === '/teams/family/routine-occurrences/4/steps/42'
         && $request->body()->all() === ['completed' => true]);
-    expect(PendingWrite::count())->toBe(0);
+    expect(RoutineOccurrenceStep::find(42)->completed_at->toIso8601String())->toBe('2026-09-29T21:00:00+00:00');
 });
 
 it('keeps a waiting tick when the same day is downloaded again', function (): void {
@@ -578,15 +584,24 @@ it('lets a later day’s step ticked by mistake be unticked, and then stops offe
         ->assertElement('column', fn (array $node): bool => ($node['ref'] ?? null) === 'routine-step-31')
         ->assertMissingElement('pressable', fn (array $node): bool => ($node['ref'] ?? null) === 'routine-step-31');
 
-    expect(RoutineOccurrenceStep::forCurrentServer()->find(31)->completed_at)->toBeNull()
-        ->and(PendingWrite::query()->for('routine_occurrence_steps', 31)->sole()->payload['completed'])->toBeFalse();
+    expect(RoutineOccurrenceStep::forCurrentServer()->find(31)->completed_at)->toBeNull();
+
+    Saloon::fake([UpdateRoutineStepRequest::class => routineStepResponse(31, null)]);
+    app(SunnyWrites::class)->push();
+
+    Saloon::assertSent(fn (UpdateRoutineStepRequest $request): bool => str_ends_with($request->resolveEndpoint(), '/steps/31')
+        && $request->body()->all() === ['completed' => false]);
 });
 
 it('refuses to queue a tick for a later day', function (): void {
     expect(fn () => app(SunnyOutbox::class)->queueRoutineStep(31, true))
         ->toThrow(ValidationException::class, 'This step is for a later day. Tick it off on the day.')
-        ->and(RoutineOccurrenceStep::forCurrentServer()->find(31)->completed_at)->toBeNull()
-        ->and(PendingWrite::query()->for('routine_occurrence_steps', 31)->exists())->toBeFalse();
+        ->and(RoutineOccurrenceStep::forCurrentServer()->find(31)->completed_at)->toBeNull();
+
+    Saloon::fake([UpdateRoutineStepRequest::class => routineStepResponse(31, now()->toIso8601String())]);
+    app(SunnyWrites::class)->push();
+
+    Saloon::assertNothingSent();
 });
 
 it('keeps a past day on screen when a sync finishes after ticking it', function (): void {

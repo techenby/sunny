@@ -2,7 +2,9 @@
 
 use App\Enums\RoutineFrequency;
 use App\Enums\TimeOfDay;
-use App\Models\PendingWrite;
+use App\Http\Integrations\Sunny\LocalChanges;
+use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
+use App\Http\Integrations\Sunny\SunnyWrites;
 use App\Models\Routine;
 use App\Models\RoutineOccurrence;
 use App\Models\RoutineOccurrenceStep;
@@ -13,6 +15,7 @@ use App\NativeComponents\EditRoutine;
 use App\NativeComponents\Routines;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Testing\Native;
+use Saloon\Http\Faking\MockResponse;
 
 beforeEach(fn () => seedSunnyData());
 
@@ -93,7 +96,7 @@ it('adds a step to the end of a routine', function () {
 
     expect(array_column($screen->get('steps'), 'name'))->toBe(['Pajamas', 'Brush teeth', 'Read a story'])
         ->and(RoutineStep::find(-1)->only('routine_id', 'name', 'position'))->toBe(['routine_id' => 2, 'name' => 'Read a story', 'position' => 3])
-        ->and(PendingWrite::sole()->only('resource', 'payload'))->toBe(['resource' => 'routine_steps', 'payload' => ['routine_id' => 2, 'name' => 'Read a story']]);
+        ->and(app(LocalChanges::class)->queued(RoutineStep::class, -1))->toBe(['error' => null]);
 });
 
 it('ignores a blank step and rejects one that is too long', function () {
@@ -102,7 +105,7 @@ it('ignores a blank step and rejects one that is too long', function () {
         ->submit('routine-new-step', str_repeat('a', 256))
         ->assertSee('The step is too long (255 characters max).');
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(RoutineStep::where('routine_id', 2)->count())->toBe(2)->and(app(LocalChanges::class)->hasUnsent(Routine::class, 2))->toBeFalse();
 });
 
 it('renames a step in a sheet and queues the change', function () {
@@ -118,7 +121,7 @@ it('renames a step in a sheet and queues the change', function () {
 
     expect(array_column($screen->get('steps'), 'name'))->toBe(['Pajamas', 'Floss and brush'])
         ->and(RoutineStep::find(22)->only('routine_id', 'name', 'position'))->toBe(['routine_id' => 2, 'name' => 'Floss and brush', 'position' => 2])
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'payload'))->toBe(['resource' => 'routine_steps', 'record_id' => 22, 'payload' => ['name' => 'Floss and brush', 'routine_id' => 2]]);
+        ->and(app(LocalChanges::class)->queued(RoutineStep::class, 22))->toBe(['error' => null]);
 });
 
 it('opens the rename sheet from the step’s menu and saves from the keyboard', function () {
@@ -147,7 +150,7 @@ it('keeps the rename sheet open with an error when the name is blank or too long
         ->assertSet('stepError', 'The step is too long (255 characters max).')
         ->assertSet('error', '');
 
-    expect(RoutineStep::find(22)->name)->toBe('Brush teeth')->and(PendingWrite::count())->toBe(0);
+    expect(RoutineStep::find(22)->name)->toBe('Brush teeth')->and(app(LocalChanges::class)->hasUnsent(Routine::class, 2))->toBeFalse();
 });
 
 it('closes the rename sheet without saving by the x, by swiping down, or with the name unchanged', function () {
@@ -157,7 +160,7 @@ it('closes the rename sheet without saving by the x, by swiping down, or with th
         ->tap('routine-step-22-edit')->tap('routine-rename-save')->assertSet('editingStepId', null)
         ->assertSee('Brush teeth');
 
-    expect(RoutineStep::find(22)->name)->toBe('Brush teeth')->and(PendingWrite::count())->toBe(0);
+    expect(RoutineStep::find(22)->name)->toBe('Brush teeth')->and(app(LocalChanges::class)->hasUnsent(Routine::class, 2))->toBeFalse();
 });
 
 it('leaves no text field in the step rows, only Add a step', function () {
@@ -173,14 +176,15 @@ it('folds a rename into a step that has not reached Sunny yet', function () {
         ->tap('routine-step--1-edit')
         ->submit('routine-rename-name', 'Read a story');
 
-    expect(PendingWrite::sole()->only('resource', 'record_id', 'payload'))->toBe(['resource' => 'routine_steps', 'record_id' => -1, 'payload' => ['routine_id' => 2, 'name' => 'Read a story']]);
+    expect(RoutineStep::find(-1)->only('routine_id', 'name'))->toBe(['routine_id' => 2, 'name' => 'Read a story'])
+        ->and(app(LocalChanges::class)->queued(RoutineStep::class, -1))->toBe(['error' => null]);
 });
 
 it('removes a step and queues its deletion', function () {
     $screen = Native::visit('/routines/2')->tap('routine-step-22-remove')->assertDontSee('Brush teeth');
 
     expect(RoutineStep::find(22))->toBeNull()
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'deletes', 'payload'))->toBe(['resource' => 'routine_steps', 'record_id' => 22, 'deletes' => true, 'payload' => ['routine_id' => 2]])
+        ->and(app(LocalChanges::class)->queued(RoutineStep::class, 22))->toBe(['error' => null])
         ->and(array_column($screen->get('steps'), 'name'))->toBe(['Pajamas']);
 });
 
@@ -209,7 +213,9 @@ it('puts Rename and Delete step in each step’s menu, and renames from it', fun
 it('removes a step that never reached Sunny without queueing anything', function () {
     Native::visit('/routines/2')->submit('routine-new-step', 'Story')->tap('routine-step--1-remove')->assertDontSee('Story');
 
-    expect(RoutineStep::find(-1))->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(RoutineStep::find(-1))->toBeNull()
+        ->and(app(LocalChanges::class)->queued(RoutineStep::class, -1))->toBeNull()
+        ->and(app(LocalChanges::class)->hasUnsent(Routine::class, 2))->toBeFalse();
 });
 
 it('starts and stops reordering a routine’s steps', function () {
@@ -225,7 +231,7 @@ it('starts and stops reordering a routine’s steps', function () {
         ->assertSet('reordering', false)
         ->assertElement('pressable', fn (array $node): bool => ($node['ref'] ?? null) === 'routine-step-12-more');
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(app(LocalChanges::class)->hasUnsent(Routine::class, 1))->toBeFalse();
 });
 
 it('offers reordering only when a routine has two or more steps', function () {
@@ -247,7 +253,7 @@ it('moves steps up and down without moving past either end', function () {
 
     expect(array_column($screen->get('steps'), 'name'))->toBe(['Water plants', 'Make bed', 'Feed the cat'])
         ->and(RoutineStep::find(13)->position)->toBe(3)
-        ->and(PendingWrite::count())->toBe(0);
+        ->and(app(LocalChanges::class)->hasUnsent(Routine::class, 1))->toBeFalse();
 });
 
 it('saves the new order once, when Done is tapped', function () {
@@ -262,7 +268,7 @@ it('saves the new order once, when Done is tapped', function () {
 
     expect(array_column($screen->get('steps'), 'name'))->toBe(['Water plants', 'Make bed', 'Feed the cat'])
         ->and(RoutineStep::whereIn('id', [11, 12, 13])->orderBy('position')->pluck('position', 'id')->all())->toBe([13 => 1, 11 => 2, 12 => 3])
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'payload'))->toBe(['resource' => 'routines', 'record_id' => 1, 'payload' => ['step_order' => [13, 11, 12]]]);
+        ->and(app(LocalChanges::class)->queued(Routine::class, 1))->toBe(['error' => null]);
     expect(array_column(Native::visit('/routines/1')->get('steps'), 'name'))->toBe(['Water plants', 'Make bed', 'Feed the cat']);
 });
 
@@ -273,7 +279,8 @@ it('saves nothing when the steps end up in their original order', function () {
         ->tap('routine-step-12-down')
         ->tap('routine-reorder-done');
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(RoutineStep::where('routine_id', 1)->orderBy('position')->pluck('id')->all())->toBe([11, 12, 13])
+        ->and(app(LocalChanges::class)->hasUnsent(Routine::class, 1))->toBeFalse();
 });
 
 it('discards moves when leaving without tapping Done', function () {
@@ -286,7 +293,7 @@ it('discards moves when leaving without tapping Done', function () {
 
     expect(array_column(Native::visit('/routines/1')->assertSet('reordering', false)->get('steps'), 'name'))->toBe(['Make bed', 'Feed the cat', 'Water plants'])
         ->and(RoutineStep::find(13)->position)->toBe(3)
-        ->and(PendingWrite::count())->toBe(0);
+        ->and(app(LocalChanges::class)->hasUnsent(Routine::class, 1))->toBeFalse();
 });
 
 it('keeps a step added while reordering at the end, and saves its place in the order', function () {
@@ -297,7 +304,8 @@ it('keeps a step added while reordering at the end, and saves its place in the o
         ->tap('routine-reorder-done');
 
     expect(array_column($screen->get('steps'), 'name'))->toBe(['Pajamas', 'Read a story', 'Brush teeth'])
-        ->and(PendingWrite::where('resource', 'routines')->sole()->payload)->toBe(['step_order' => [21, -1, 22]]);
+        ->and(RoutineStep::where('routine_id', 2)->orderBy('position')->pluck('id')->all())->toBe([21, -1, 22])
+        ->and(app(LocalChanges::class)->queued(Routine::class, 2))->toBe(['error' => null]);
 });
 
 it('asks before deleting a routine', function () {
@@ -307,7 +315,7 @@ it('asks before deleting a routine', function () {
         ->emitNative(ButtonPressed::class, ['index' => 0, 'label' => 'Cancel', 'id' => 'delete-routine'])
         ->assertNoNavigation();
 
-    expect(Routine::find(1))->not->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(Routine::find(1))->not->toBeNull()->and(app(LocalChanges::class)->hasUnsent(Routine::class, 1))->toBeFalse();
 });
 
 it('deletes a routine with its steps and today’s progress once confirmed', function () {
@@ -322,7 +330,7 @@ it('deletes a routine with its steps and today’s progress once confirmed', fun
         ->and(RoutineStep::where('routine_id', 1)->count())->toBe(0)
         ->and(RoutineOccurrence::where('routine_id', 1)->count())->toBe(0)
         ->and(RoutineOccurrenceStep::find(12))->toBeNull()
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'deletes'))->toBe(['resource' => 'routines', 'record_id' => 1, 'deletes' => true]);
+        ->and(app(LocalChanges::class)->queued(Routine::class, 1))->toBe(['error' => null]);
     Native::visit('/today')->assertDontSee('Get ready');
 });
 
@@ -375,11 +383,9 @@ it('creates a weekly routine on the phone and opens it', function () {
         ->assertSet('error', '')
         ->assertReplacedWith('/routines/-1');
 
-    expect(Routine::find(-1)->only('team_id', 'name', 'time_of_day', 'frequency', 'weekdays', 'is_active'))->toBe([
-        'team_id' => 1, 'name' => 'Gym', 'time_of_day' => TimeOfDay::Afternoon, 'frequency' => RoutineFrequency::Weekly, 'weekdays' => [1, 3], 'is_active' => true,
-    ])->and(PendingWrite::sole()->payload)->toBe([
-        'name' => 'Gym', 'time_of_day' => 'afternoon', 'frequency' => 'weekly', 'weekdays' => [1, 3], 'day_of_month' => null, 'starts_on' => now()->toDateString(), 'is_active' => true,
-    ]);
+    expect(Routine::find(-1)->only('team_id', 'name', 'time_of_day', 'frequency', 'weekdays', 'day_of_month', 'starts_on', 'is_active'))->toBe([
+        'team_id' => 1, 'name' => 'Gym', 'time_of_day' => TimeOfDay::Afternoon, 'frequency' => RoutineFrequency::Weekly, 'weekdays' => [1, 3], 'day_of_month' => null, 'starts_on' => now()->toDateString(), 'is_active' => true,
+    ])->and(app(LocalChanges::class)->queued(Routine::class, -1))->toBe(['error' => null]);
     Native::visit('/routines/-1')
         ->assertSee('Afternoon · Mon, Wed')
         ->assertSee('This routine has no steps.')
@@ -395,7 +401,7 @@ it('creates a paused monthly routine', function () {
         ->tap('create-routine-submit')
         ->assertReplacedWith('/routines/-1');
 
-    expect(PendingWrite::sole()->payload)->toMatchArray(['frequency' => 'monthly', 'weekdays' => null, 'day_of_month' => 31, 'is_active' => false]);
+    expect(Routine::find(-1)->only('frequency', 'weekdays', 'day_of_month', 'is_active'))->toBe(['frequency' => RoutineFrequency::Monthly, 'weekdays' => null, 'day_of_month' => 31, 'is_active' => false]);
     Native::visit('/routines/-1')->assertSee('Morning · Monthly on the 31st · Paused');
 });
 
@@ -408,7 +414,7 @@ it('refuses to save an incomplete routine', function (array $changes, string $me
 
     $screen->tap('create-routine-submit')->assertNoNavigation()->assertSee($message);
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(Routine::find(-1))->toBeNull()->and(Routine::count())->toBe(3);
 })->with([
     'blank name' => [['name' => '   '], 'Give the routine a name.'],
     'long name' => [['name' => str_repeat('a', 256)], 'The name is too long (255 characters max).'],
@@ -432,10 +438,9 @@ it('edits a routine and shows the change on today’s routines', function () {
         ->tap('edit-routine-submit')
         ->assertWentBack();
 
-    expect(Routine::find(2)->only('name', 'frequency', 'weekdays', 'user_id'))->toBe(['name' => 'Lights out', 'frequency' => RoutineFrequency::Daily, 'weekdays' => null, 'user_id' => 7])
-        ->and(PendingWrite::sole()->payload)->toBe([
-            'name' => 'Lights out', 'time_of_day' => 'evening', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'starts_on' => '2026-09-01', 'is_active' => true,
-        ]);
+    expect(Routine::find(2)->only('name', 'time_of_day', 'frequency', 'weekdays', 'day_of_month', 'starts_on', 'is_active', 'user_id'))->toBe([
+        'name' => 'Lights out', 'time_of_day' => TimeOfDay::Evening, 'frequency' => RoutineFrequency::Daily, 'weekdays' => null, 'day_of_month' => null, 'starts_on' => '2026-09-01', 'is_active' => true, 'user_id' => 7,
+    ])->and(app(LocalChanges::class)->queued(Routine::class, 2))->toBe(['error' => null]);
     Native::visit('/today')->assertSee('Lights out')->assertDontSee('Bedtime');
 });
 
@@ -471,8 +476,7 @@ it('picks a later start date for a new routine and sends it to Sunny', function 
         ->tap('create-routine-submit')
         ->assertReplacedWith('/routines/-1');
 
-    expect(Routine::find(-1)->starts_on)->toBe('2026-12-01')
-        ->and(PendingWrite::sole()->payload)->toMatchArray(['frequency' => 'monthly', 'day_of_month' => 1, 'starts_on' => '2026-12-01']);
+    expect(Routine::find(-1)->only('frequency', 'day_of_month', 'starts_on'))->toBe(['frequency' => RoutineFrequency::Monthly, 'day_of_month' => 1, 'starts_on' => '2026-12-01']);
 });
 
 it('describes the start date and only hints at dates after today', function (string $date, string $label, ?string $hint) {
@@ -518,7 +522,7 @@ it('moves a routine’s start date later and hides it from today until then', fu
         ->assertWentBack();
 
     expect(Routine::find(2)->starts_on)->toBe($startsOn->toDateString())
-        ->and(PendingWrite::sole()->payload)->toMatchArray(['starts_on' => $startsOn->toDateString()]);
+        ->and(app(LocalChanges::class)->queued(Routine::class, 2))->toBe(['error' => null]);
     Native::visit('/today')->assertSee('Get ready')->assertDontSee('Bedtime');
 });
 
@@ -544,7 +548,7 @@ it('leaves out the assignee picker for a team with one member and assigns them n
         ->assertReplacedWith('/routines/-1');
 
     expect(Routine::find(-1)->user_id)->toBe(7)
-        ->and(PendingWrite::sole()->payload)->toMatchArray(['user_id' => 7]);
+        ->and(app(LocalChanges::class)->queued(Routine::class, -1))->toBe(['error' => null]);
 });
 
 it('keeps a routine’s assignee when a team with one member edits it', function () {
@@ -552,8 +556,13 @@ it('keeps a routine’s assignee when a team with one member edits it', function
 
     Native::visit('/routines/1/edit')->assertDontSee('Assigned to')->set('name', 'Wake up')->tap('edit-routine-submit');
 
-    expect(Routine::find(1)->user_id)->toBeNull()
-        ->and(PendingWrite::sole()->payload)->not->toHaveKey('user_id');
+    expect(Routine::find(1)->only('name', 'user_id'))->toBe(['name' => 'Wake up', 'user_id' => null]);
+
+    Native::fakeBridge()->respondTo('SecureStorage.Get', ['value' => 'saved-token']);
+    Saloon::fake([SaveRecordRequest::class => fn (): MockResponse => MockResponse::make(['data' => Routine::find(1)->toArray()])]);
+    app(SunnyWrites::class)->push();
+
+    Saloon::assertSent(fn (SaveRecordRequest $request): bool => ! array_key_exists('user_id', $request->body()->all()));
 });
 
 it('offers the household and each member as assignees of a new routine', function () {
@@ -581,10 +590,9 @@ it('creates a routine for the household or for one member', function (?string $t
     }
     $screen->tap('create-routine-submit')->assertReplacedWith('/routines/-1');
 
-    expect(Routine::find(-1)->user_id)->toBe($userId)
-        ->and(PendingWrite::sole()->payload)->toBe([
-            'name' => 'Stretch', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'starts_on' => now()->toDateString(), 'is_active' => true, 'user_id' => $userId,
-        ]);
+    expect(Routine::find(-1)->only('name', 'time_of_day', 'frequency', 'weekdays', 'day_of_month', 'starts_on', 'is_active', 'user_id'))->toBe([
+        'name' => 'Stretch', 'time_of_day' => TimeOfDay::Morning, 'frequency' => RoutineFrequency::Daily, 'weekdays' => null, 'day_of_month' => null, 'starts_on' => now()->toDateString(), 'is_active' => true, 'user_id' => $userId,
+    ])->and(app(LocalChanges::class)->queued(Routine::class, -1))->toBe(['error' => null]);
 })->with([
     'household' => [null, null],
     'a member' => ['create-routine-owner-1', 1],
@@ -600,7 +608,7 @@ it('changes who a routine is assigned to and shows it on today’s routines', fu
         ->assertWentBack();
 
     expect(Routine::find($routineId)->user_id)->toBe($userId)
-        ->and(PendingWrite::sole()->payload)->toMatchArray(['user_id' => $userId]);
+        ->and(app(LocalChanges::class)->queued(Routine::class, $routineId))->toBe(['error' => null]);
     Native::visit('/today')->assertElement('text', fn (array $node): bool => ($node['ref'] ?? null) === "routine-{$routineId}-subtitle"
         && ($node['props']['text'] ?? null) === $subtitle);
 })->with([

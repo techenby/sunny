@@ -1,7 +1,7 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
-use App\Models\PendingWrite;
 use App\Models\Recipe;
 use App\NativeComponents\CreateRecipe;
 use Native\Mobile\Events\Camera\PhotoTaken;
@@ -206,7 +206,7 @@ it('keeps the new recipe queued on the phone when Sunny rejects the session', fu
         ->assertSet('error', '')
         ->assertReplacedWith('/recipes/-1');
 
-    expect(PendingWrite::sole()->error)->toBeNull();
+    expect(app(LocalChanges::class)->queued(Recipe::class, -1))->toBe(['error' => null]);
 });
 
 it('gives every tappable control at least a 48dp touch target', function () {

@@ -1,9 +1,9 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Models\Item;
-use App\Models\PendingWrite;
 use App\Models\ScanDraft;
 use App\NativeComponents\ScanInventory;
 use App\Support\NameSuggestions;
@@ -479,9 +479,11 @@ it('adds every item and flags the one Sunny refuses', function () {
         ->assertWentBack();
 
     Saloon::assertSentCount(3);
+    $level = Item::where('name', 'Level')->sole()->id;
     expect(Item::whereIn('id', [100, 101])->pluck('name')->all())->toBe(['Hammer', 'Saw'])
-        ->and(PendingWrite::sole()->error)->toBe('You no longer have permission to save to this team.');
-    Native::visit('/inventory/'.PendingWrite::sole()->record_id)->assertSee('Level')->assertSee('Not saved');
+        ->and($level)->toBeLessThan(0)
+        ->and(app(LocalChanges::class)->queued(Item::class, $level)['error'])->toBe('You no longer have permission to save to this team.');
+    Native::visit('/inventory/'.$level)->assertSee('Level')->assertSee('Not saved');
 });
 
 it('refuses to add nothing, an unnamed item, or one still being identified', function (?string $name, array $changes, string $message) {

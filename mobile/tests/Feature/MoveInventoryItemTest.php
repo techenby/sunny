@@ -1,9 +1,9 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyWrites;
 use App\Models\Item;
-use App\Models\PendingWrite;
 use Native\Mobile\Testing\Native;
 use Saloon\Enums\Method;
 use Saloon\Http\Faking\MockResponse;
@@ -24,7 +24,7 @@ it('moves an item to another place from its page', function () {
         ->assertElement('pressable', fn (array $node): bool => ($node['ref'] ?? null) === 'item-parent');
 
     expect(Item::find(10)->parent_id)->toBe(11)
-        ->and(PendingWrite::sole()->payload)->toBe(['parent_id' => 11]);
+        ->and(app(LocalChanges::class)->queued(Item::class, 10))->toBe(['error' => null]);
 });
 
 it('sends only the new place to the server', function () {
@@ -42,7 +42,7 @@ it('sends only the new place to the server', function () {
     Saloon::assertSent(fn (SaveRecordRequest $request): bool => $request->getMethod() === Method::PATCH
         && $request->resolveEndpoint() === '/teams/family/items/10'
         && $request->body()->all() === ['parent_id' => 11]);
-    expect(PendingWrite::count())->toBe(0)
+    expect(app(LocalChanges::class)->queued(Item::class, 10))->toBeNull()
         ->and(Item::find(10)->parent_id)->toBe(11);
 });
 
@@ -68,7 +68,7 @@ it('still sends a rename made offline before the move', function () {
     Saloon::assertSent(fn (SaveRecordRequest $request): bool => $request->resolveEndpoint() === '/teams/family/items/10'
         && $request->body()->get('name') === 'Big tent'
         && $request->body()->get('parent_id') === 11);
-    expect(PendingWrite::count())->toBe(0)
+    expect(app(LocalChanges::class)->queued(Item::class, 10))->toBeNull()
         ->and(Item::find(10)->only('name', 'parent_id'))->toBe(['name' => 'Big tent', 'parent_id' => 11]);
 });
 
@@ -91,7 +91,7 @@ it('takes an item out of every place', function () {
     Saloon::assertSent(fn (SaveRecordRequest $request): bool => $request->getMethod() === Method::PATCH
         && $request->resolveEndpoint() === '/teams/family/items/10'
         && $request->body()->all() === ['parent_id' => null]);
-    expect(PendingWrite::count())->toBe(0)
+    expect(app(LocalChanges::class)->queued(Item::class, 10))->toBeNull()
         ->and(Item::find(10)->parent_id)->toBeNull();
 });
 
@@ -115,7 +115,7 @@ it('leaves an item alone when it is put back where it was', function () {
         ->tap('move-parent-choose');
 
     expect(Item::find(10)->parent_id)->toBe(6)
-        ->and(PendingWrite::count())->toBe(0);
+        ->and(app(LocalChanges::class)->hasUnsent(Item::class, 10))->toBeFalse();
 });
 
 it('does not offer the item or anything inside it as a new place', function () {

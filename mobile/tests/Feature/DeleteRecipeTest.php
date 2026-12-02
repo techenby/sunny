@@ -1,9 +1,9 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\DeleteRecordRequest;
 use App\Http\Integrations\Sunny\Requests\SyncRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
-use App\Models\PendingWrite;
 use App\Models\Recipe;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Testing\Native;
@@ -21,7 +21,7 @@ it('asks before deleting a recipe', function () {
         ->emitNative(ButtonPressed::class, ['index' => 0, 'label' => 'Cancel', 'id' => 'delete-recipe'])
         ->assertNoNavigation();
 
-    expect(Recipe::find(1))->not->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(Recipe::find(1))->not->toBeNull()->and(app(LocalChanges::class)->hasUnsent(Recipe::class, 1))->toBeFalse();
 });
 
 it('says a recipe’s remixes won’t be deleted with it', function (array $moreRemixes, string $message) {
@@ -44,7 +44,7 @@ it('deletes a recipe once confirmed and goes back', function () {
         ->assertWentBack();
 
     expect(Recipe::find(1))->toBeNull()
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'deletes'))->toBe(['resource' => 'recipes', 'record_id' => 1, 'deletes' => true]);
+        ->and(app(LocalChanges::class)->queued(Recipe::class, 1))->toBe(['error' => null]);
     Native::visit('/recipes')->assertDontSee('Buttermilk Pancakes')->assertSee('Weeknight Chili');
 });
 
@@ -58,7 +58,7 @@ it('sends the deletion to Sunny when the phone is online', function () {
         ->assertWentBack();
 
     Saloon::assertSent(fn (DeleteRecordRequest $request): bool => $request->resolveEndpoint() === '/teams/family/recipes/1' && $request->getMethod() === Method::DELETE);
-    expect(Recipe::find(1))->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(Recipe::find(1))->toBeNull()->and(app(LocalChanges::class)->queued(Recipe::class, 1))->toBeNull();
 });
 
 it('keeps an offline deletion queued and the recipe hidden until Sunny can be reached', function () {
@@ -73,7 +73,7 @@ it('keeps an offline deletion queued and the recipe hidden until Sunny can be re
     seedSunnyData();
 
     expect(Recipe::find(1))->toBeNull()
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'deletes', 'error'))->toBe(['resource' => 'recipes', 'record_id' => 1, 'deletes' => true, 'error' => null]);
+        ->and(app(LocalChanges::class)->queued(Recipe::class, 1))->toBe(['error' => null]);
     Native::visit('/recipes')->assertDontSee('Buttermilk Pancakes');
 });
 
@@ -85,7 +85,7 @@ it('deletes a recipe that never reached Sunny without queueing anything', functi
         ->emitNative(ButtonPressed::class, ['index' => 1, 'label' => 'Delete', 'id' => 'delete-recipe'])
         ->assertWentBack();
 
-    expect(Recipe::find($id))->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(Recipe::find($id))->toBeNull()->and(app(LocalChanges::class)->queued(Recipe::class, $id))->toBeNull();
 });
 
 it('keeps a remix and stops linking to its original once that is deleted', function () {

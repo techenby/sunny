@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\DeleteRecordRequest;
 use App\Http\Integrations\Sunny\Requests\ForceDeleteItemRequest;
 use App\Http\Integrations\Sunny\Requests\RestoreItemRequest;
@@ -12,7 +13,6 @@ use App\Http\Integrations\Sunny\SunnyThumbnails;
 use App\Http\Integrations\Sunny\SunnyWrites;
 use App\Models\Item;
 use App\Models\ItemPhoto;
-use App\Models\PendingWrite;
 use App\Models\Team;
 use App\NativeComponents\Inventory;
 use App\NativeComponents\OpenItemLink;
@@ -183,14 +183,14 @@ it('restores a thing to where it was on the phone, then confirms it with Sunny',
         ->assertNavigatedTo('/inventory/6');
 
     expect(Item::find(22))->parent_id->toBe(6)->deleted_at->toBeNull()
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'deletes', 'payload'))->toBe(['resource' => 'items', 'record_id' => 22, 'deletes' => false, 'payload' => ['restore' => true]]);
+        ->and(app(LocalChanges::class)->queued(Item::class, 22))->toBe(['error' => null]);
     Native::visit('/inventory/6')->assertSee('Bike pump');
 
     Saloon::fake([RestoreItemRequest::class => MockResponse::make(['data' => [...deletedSunnyItem(22, 'Bike pump', 'item', 6, '2026-11-17T15:00:00Z'), 'deleted_at' => null]])]);
     app(SunnyWrites::class)->push();
 
     Saloon::assertSent(fn (RestoreItemRequest $request): bool => $request->resolveEndpoint() === '/teams/family/items/22/restore' && $request->getMethod() === Method::POST);
-    expect(PendingWrite::count())->toBe(0)->and(Item::find(22)->parent_id)->toBe(6);
+    expect(app(LocalChanges::class)->queued(Item::class, 22))->toBeNull()->and(Item::find(22)->parent_id)->toBe(6);
 });
 
 it('restores while Sunny can’t be reached and sends it later', function () {
@@ -202,7 +202,7 @@ it('restores while Sunny can’t be reached and sends it later', function () {
         ->assertToastShown(fn (array $params): bool => $params['message'] === 'Restored Old lamp to Garage');
 
     expect(fn () => app(SunnyWrites::class)->push())->toThrow(RequestException::class);
-    expect(PendingWrite::sole()->only('payload', 'error'))->toBe(['payload' => ['restore' => true], 'error' => null]);
+    expect(Item::find(20))->not->toBeNull()->and(app(LocalChanges::class)->queued(Item::class, 20))->toBe(['error' => null]);
 
     Saloon::fake([SyncRequest::class => MockResponse::make(sunnySnapshotWith([deletedSunnyItem(20, 'Old lamp', 'item', 6, '2026-11-17T09:00:00Z')]))]);
     app(SunnySync::class)->sync();
@@ -210,7 +210,7 @@ it('restores while Sunny can’t be reached and sends it later', function () {
 
     Saloon::fake([RestoreItemRequest::class => MockResponse::make(['data' => [...deletedSunnyItem(20, 'Old lamp', 'item', 6, '2026-11-17T15:00:00Z'), 'deleted_at' => null]])]);
     app(SunnyWrites::class)->push();
-    expect(PendingWrite::count())->toBe(0)->and(Item::find(20))->not->toBeNull();
+    expect(app(LocalChanges::class)->queued(Item::class, 20))->toBeNull()->and(Item::find(20))->not->toBeNull();
 });
 
 it('brings a thing back to the top level when its place is still deleted, like Sunny does', function () {
@@ -242,7 +242,7 @@ it('counts a restore Sunny no longer has to do as done', function (int $status) 
     app(SunnyOutbox::class)->restore(1, 22);
     app(SunnyWrites::class)->push();
 
-    expect(PendingWrite::count())->toBe(0)->and(Item::find(22))->not->toBeNull();
+    expect(app(LocalChanges::class)->queued(Item::class, 22))->toBeNull()->and(Item::find(22))->not->toBeNull();
 })->with([403, 404]);
 
 it('sends an edit made after restoring once the restore is through', function () {
@@ -267,7 +267,7 @@ it('sends an edit made after restoring once the restore is through', function ()
     app(SunnyWrites::class)->push();
 
     expect($sent)->toBe(['restore', 'save Floor pump'])
-        ->and(PendingWrite::count())->toBe(0)
+        ->and(app(LocalChanges::class)->queued(Item::class, 22))->toBeNull()
         ->and(Item::find(22)->name)->toBe('Floor pump');
 });
 
@@ -280,7 +280,7 @@ it('restores a thing whose deletion never left the phone without deleting it on 
     app(SunnyWrites::class)->push();
 
     Saloon::assertNotSent(DeleteRecordRequest::class);
-    expect(PendingWrite::count())->toBe(0)->and(Item::find(10)->parent_id)->toBe(6);
+    expect(app(LocalChanges::class)->queued(Item::class, 10))->toBeNull()->and(Item::find(10)->parent_id)->toBe(6);
 });
 
 it('asks before deleting forever', function () {
@@ -294,7 +294,7 @@ it('asks before deleting forever', function () {
         ->emitNative(ButtonPressed::class, ['index' => 0, 'label' => 'Cancel', 'id' => 'delete-forever-20'])
         ->assertSee('Old lamp');
 
-    expect(Item::onlyTrashed()->find(20))->not->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(Item::onlyTrashed()->find(20))->not->toBeNull()->and(app(LocalChanges::class)->hasUnsent(Item::class, 20))->toBeFalse();
 
     Native::visit('/inventory/deleted')
         ->tap('deleted-forever-22')
@@ -321,13 +321,13 @@ it('deletes forever once confirmed, with its photos', function () {
         ->and(ItemPhoto::query()->where('item_id', 20)->exists())->toBeFalse()
         ->and($thumb)->not->toBeFile()
         ->and(Item::onlyTrashed()->find(25)->parent_id)->toBeNull()
-        ->and(PendingWrite::sole()->only('record_id', 'deletes', 'payload'))->toBe(['record_id' => 20, 'deletes' => true, 'payload' => ['forever' => true]]);
+        ->and(app(LocalChanges::class)->queued(Item::class, 20))->toBe(['error' => null]);
 
     Saloon::fake([ForceDeleteItemRequest::class => MockResponse::make([], 204)]);
     app(SunnyWrites::class)->push();
 
     Saloon::assertSent(fn (ForceDeleteItemRequest $request): bool => $request->resolveEndpoint() === '/teams/family/items/20/force' && $request->getMethod() === Method::DELETE);
-    expect(PendingWrite::count())->toBe(0);
+    expect(app(LocalChanges::class)->queued(Item::class, 20))->toBeNull();
 });
 
 it('deletes forever while Sunny can’t be reached and doesn’t bring it back on the next download', function () {
@@ -336,7 +336,7 @@ it('deletes forever while Sunny can’t be reached and doesn’t bring it back o
     app(SunnyOutbox::class)->forceDelete(1, 22);
 
     expect(fn () => app(SunnyWrites::class)->push())->toThrow(RequestException::class);
-    expect(PendingWrite::sole()->only('deletes', 'error'))->toBe(['deletes' => true, 'error' => null]);
+    expect(app(LocalChanges::class)->queued(Item::class, 22))->toBe(['error' => null]);
 
     Saloon::fake([SyncRequest::class => MockResponse::make(sunnySnapshotWith([deletedSunnyItem(22, 'Bike pump', 'item', 6, '2026-11-12T12:00:00Z')]))]);
     app(SunnySync::class)->sync();
@@ -345,7 +345,7 @@ it('deletes forever while Sunny can’t be reached and doesn’t bring it back o
 
     Saloon::fake([ForceDeleteItemRequest::class => MockResponse::make([], 204)]);
     app(SunnyWrites::class)->push();
-    expect(PendingWrite::count())->toBe(0);
+    expect(app(LocalChanges::class)->queued(Item::class, 22))->toBeNull();
 });
 
 it('counts deleting forever as done when Sunny no longer has it', function (int $status) {
@@ -355,7 +355,7 @@ it('counts deleting forever as done when Sunny no longer has it', function (int 
     app(SunnyOutbox::class)->forceDelete(1, 22);
     app(SunnyWrites::class)->push();
 
-    expect(PendingWrite::count())->toBe(0);
+    expect(app(LocalChanges::class)->queued(Item::class, 22))->toBeNull();
 })->with([403, 404]);
 
 it('deletes on Sunny first when the thing was deleted forever before its deletion was sent', function () {
@@ -379,7 +379,7 @@ it('deletes on Sunny first when the thing was deleted forever before its deletio
     app(SunnyWrites::class)->push();
 
     expect($sent)->toBe(['/teams/family/items/10', '/teams/family/items/10/force'])
-        ->and(PendingWrite::count())->toBe(0)
+        ->and(app(LocalChanges::class)->queued(Item::class, 10))->toBeNull()
         ->and(Item::withTrashed()->find(10))->toBeNull();
 });
 
