@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Support;
+namespace App\Http\Integrations\Sunny;
 
 use Saloon\Http\Response;
 
@@ -12,6 +12,7 @@ final readonly class ServerResult
         public ServerOutcome $outcome,
         public mixed $value = null,
         public ?Response $response = null,
+        public ?string $redirectTo = null,
     ) {}
 
     public function ok(): bool

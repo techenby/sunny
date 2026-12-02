@@ -3,11 +3,11 @@
 namespace App\Concerns;
 
 use App\Actions\ShareRecipe;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Models\Team;
 use App\Support\ProblemNote;
-use App\Support\ServerOutcome;
 use App\Support\Toast;
 use Native\Mobile\Facades\Share;
 use NativePHP\Clipboard\Facades\Clipboard;

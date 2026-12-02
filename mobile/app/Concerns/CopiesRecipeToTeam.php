@@ -3,12 +3,12 @@
 namespace App\Concerns;
 
 use App\Actions\CopyRecipeToTeam;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Models\Team;
 use App\Support\ProblemNote;
-use App\Support\ServerOutcome;
 use App\Support\Toast;
 use Illuminate\Support\Str;
 

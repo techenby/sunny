@@ -2,9 +2,9 @@
 
 namespace App\Concerns;
 
+use App\Http\Integrations\Sunny\ServerOutcome;
+use App\Http\Integrations\Sunny\ServerResult;
 use App\Support\Offline;
-use App\Support\ServerOutcome;
-use App\Support\ServerResult;
 
 trait DescribesCalendarFeedFailures
 {

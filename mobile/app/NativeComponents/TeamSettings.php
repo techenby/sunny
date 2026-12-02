@@ -4,6 +4,8 @@ namespace App\NativeComponents;
 
 use App\Concerns\CallsTheServer;
 use App\Enums\TeamRole;
+use App\Http\Integrations\Sunny\ServerOutcome;
+use App\Http\Integrations\Sunny\ServerResult;
 use App\Http\Integrations\Sunny\SunnyConnector;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnyTeam;
@@ -12,8 +14,6 @@ use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Models\Team;
 use App\Support\InvitationExpiry;
 use App\Support\Offline;
-use App\Support\ServerOutcome;
-use App\Support\ServerResult;
 use App\Support\Toast;
 use Carbon\CarbonImmutable;
 use DateTimeZone;

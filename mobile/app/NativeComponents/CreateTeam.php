@@ -4,9 +4,9 @@ namespace App\NativeComponents;
 
 use App\Concerns\CallsTheServer;
 use App\Concerns\NeedsConnection;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyTeams;
 use App\Layouts\HidesTabBar;
-use App\Support\ServerOutcome;
 use App\Support\Toast;
 use Illuminate\View\View;
 

@@ -3,9 +3,9 @@
 namespace App\NativeComponents;
 
 use App\Concerns\CallsTheServer;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyConnector;
-use App\Support\ServerOutcome;
 use App\Support\Toast;
 use Illuminate\View\View;
 use Native\Mobile\Facades\Browser;
