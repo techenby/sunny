@@ -11,6 +11,7 @@ use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Support\CrashReports;
 use App\Support\NameSuggestions;
+use App\Support\Offline;
 use App\Support\Toast;
 use Illuminate\View\View;
 use Native\Mobile\AsyncTask;
@@ -19,7 +20,6 @@ use Native\Mobile\Attributes\On;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Facades\Browser;
 use Native\Mobile\Facades\Dialog;
-use Native\Mobile\Facades\Network;
 use RuntimeException;
 use Saloon\Exceptions\Request\FatalRequestException;
 use Saloon\Exceptions\Request\RequestException;
@@ -189,7 +189,7 @@ class Preferences extends Component
 
     private function refreshProfile(): void
     {
-        if (Network::status()?->connected === false) {
+        if (Offline::now()) {
             return;
         }
 

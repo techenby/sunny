@@ -4,10 +4,10 @@ namespace App\NativeComponents;
 
 use App\Concerns\NeedsConnection;
 use App\Http\Integrations\Sunny\SunnyAuth;
+use App\Support\Offline;
 use App\Support\Toast;
 use Illuminate\View\View;
 use Native\Mobile\Facades\Browser;
-use Native\Mobile\Facades\Network;
 
 class ForgotPassword extends Component
 {
@@ -45,7 +45,7 @@ class ForgotPassword extends Component
             return;
         }
 
-        if (Network::status()?->connected === false) {
+        if (Offline::now()) {
             $this->failure = 'offline';
 
             return;
