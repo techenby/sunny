@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Http\Integrations\Sunny;
+
+use App\Models\Item;
+use App\Models\ItemPhoto;
+use App\Models\RoutineStep;
+use LogicException;
+
+final class Changes
+{
+    public function __construct(private readonly SunnyOutbox $outbox) {}
+
+    /** @param class-string $model */
+    public function save(string $model, array $fields, ?int $id = null, ?int $teamId = null, ?string $photo = null): int
+    {
+        $type = SunnyStore::type($model);
+
+        if ($id === null && $teamId === null) {
+            throw new LogicException('A new record needs a team.');
+        }
+
+        return $this->outbox->queue($type, $id === null ? $teamId : $this->outbox->teamOf($type, $id), $fields, $id, $photo);
+    }
+
+    /** @param class-string $model */
+    public function delete(string $model, int $id): void
+    {
+        $type = SunnyStore::type($model);
+
+        $this->outbox->delete($type, $this->outbox->teamOf($type, $id), $id);
+    }
+
+    public function restore(int $itemId): Item
+    {
+        return $this->outbox->restore($this->currentTeam(), $itemId);
+    }
+
+    public function deleteForever(int $itemId): void
+    {
+        $this->outbox->forceDelete($this->currentTeam(), $itemId);
+    }
+
+    public function tickStep(int $stepId, bool $done): void
+    {
+        $this->outbox->queueRoutineStep($stepId, $done);
+    }
+
+    public function clearDone(int $listId): void
+    {
+        $this->outbox->clearCompleted($this->outbox->teamOf('checklists', $listId), $listId);
+    }
+
+    public function uncheckAll(int $listId): void
+    {
+        $this->outbox->resetChecklist($this->outbox->teamOf('checklists', $listId), $listId);
+    }
+
+    /** @param list<int> $itemIds */
+    public function recheck(int $listId, array $itemIds): void
+    {
+        $teamId = $this->outbox->teamOf('checklists', $listId);
+        $this->outbox->discard('checklist_resets', $listId);
+
+        foreach ($itemIds as $id) {
+            $this->outbox->queue('checklist_items', $teamId, ['completed' => true], $id);
+        }
+    }
+
+    /** @param list<int> $stepIds */
+    public function reorderSteps(int $routineId, array $stepIds): void
+    {
+        $this->outbox->queue('routines', $this->outbox->teamOf('routines', $routineId), ['step_order' => $stepIds], $routineId);
+
+        foreach ($stepIds as $index => $id) {
+            RoutineStep::query()->whereKey($id)->update(['position' => $index + 1]);
+        }
+    }
+
+    /**
+     * @param  list<int|string>  $photos
+     * @param  list<int>  $removedIds
+     */
+    public function arrangePhotos(int $itemId, array $photos, array $removedIds): void
+    {
+        $teamId = $this->outbox->teamOf('items', $itemId);
+        $existing = ItemPhoto::query()->where('item_id', $itemId)->orderBy('position')->orderBy('id')->pluck('id');
+
+        foreach ($removedIds as $id) {
+            if ($existing->contains($id)) {
+                $this->outbox->delete('item_photos', $teamId, $id);
+            }
+        }
+
+        $ids = [];
+        $added = [];
+
+        foreach ($photos as $photo) {
+            $ids[] = is_int($photo) ? $photo : $added[] = $this->outbox->queue('item_photos', $teamId, ['item_id' => $itemId], null, $photo);
+        }
+
+        foreach ($ids as $position => $id) {
+            ItemPhoto::query()->whereKey($id)->update(['position' => $position]);
+        }
+
+        if ($ids !== [...$existing->diff($removedIds)->values()->all(), ...$added]) {
+            $this->outbox->queue('items', $teamId, ['photo_order' => $ids], $itemId);
+        }
+
+        $cover = ItemPhoto::query()->find($ids[0] ?? null);
+
+        Item::query()->whereKey($itemId)->update([
+            'photo_url' => $cover?->url,
+            'thumb_url' => $cover?->thumb_url,
+            'thumb_path' => $cover?->thumb_path,
+        ]);
+    }
+
+    /** @param class-string $model */
+    public function discard(string $model, int $id): void
+    {
+        $this->outbox->discard(SunnyStore::type($model), $id);
+    }
+
+    private function currentTeam(): int
+    {
+        return (int) app(SunnyTeam::class)->current()?->id;
+    }
+}

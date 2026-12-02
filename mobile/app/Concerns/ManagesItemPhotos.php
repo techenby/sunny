@@ -2,10 +2,9 @@
 
 namespace App\Concerns;
 
-use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\Changes;
 use App\Icons\Android;
 use App\Icons\Ios;
-use App\Models\Item;
 use App\Models\ItemPhoto;
 use App\Ui\Menu;
 use Illuminate\Support\Str;
@@ -125,49 +124,12 @@ trait ManagesItemPhotos
         $this->photosChanged = false;
     }
 
-    protected function queuePhotos(int $itemId, int $teamId): void
+    protected function arrangePhotos(Changes $changes, int $itemId): void
     {
-        if (! $this->photosChanged) {
-            return;
+        if ($this->photosChanged) {
+            $photos = collect($this->photos)->map(fn (array $photo): int|string|null => $photo['id'] ?? $photo['path'])->whereNotNull()->values()->all();
+            $changes->arrangePhotos($itemId, $photos, $this->removedPhotoIds);
         }
-
-        $outbox = app(SunnyOutbox::class);
-        $existing = ItemPhoto::query()->where('item_id', $itemId)->orderBy('position')->orderBy('id')->pluck('id');
-
-        foreach ($this->removedPhotoIds as $id) {
-            if ($existing->contains($id)) {
-                $outbox->delete('item_photos', $teamId, $id);
-            }
-        }
-
-        $ids = [];
-        $added = [];
-
-        foreach ($this->photos as $photo) {
-            if ($photo['id'] !== null) {
-                $ids[] = $photo['id'];
-            } elseif ($photo['path'] !== null) {
-                $ids[] = $added[] = $outbox->queue('item_photos', $teamId, ['item_id' => $itemId], null, $photo['path']);
-            }
-        }
-
-        foreach ($ids as $position => $id) {
-            ItemPhoto::query()->whereKey($id)->update(['position' => $position]);
-        }
-
-        $natural = [...$existing->diff($this->removedPhotoIds)->values()->all(), ...$added];
-
-        if ($ids !== $natural) {
-            $outbox->queue('items', $teamId, ['photo_order' => $ids], $itemId);
-        }
-
-        $primary = ItemPhoto::query()->find($ids[0] ?? null);
-
-        Item::query()->whereKey($itemId)->update([
-            'photo_url' => $primary?->url,
-            'thumb_url' => $primary?->thumb_url,
-            'thumb_path' => $primary?->thumb_path,
-        ]);
     }
 
     private function addPhoto(string $path): void

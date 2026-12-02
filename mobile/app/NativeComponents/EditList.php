@@ -6,6 +6,7 @@ use App\Concerns\ChecksSunnySync;
 use App\Concerns\ManagesListForm;
 use App\Enums\ChecklistType;
 use App\Layouts\HidesTabBar;
+use App\Models\Checklist;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 
@@ -44,7 +45,7 @@ class EditList extends Component implements HidesTabBar
             return;
         }
 
-        $this->saveRecord('checklists', [...$this->listPayload(), ...$this->ownerPayload(creating: false)], $this->checklist['id']);
+        $this->saveRecord(Checklist::class, [...$this->listPayload(), ...$this->ownerPayload(creating: false)], $this->checklist['id']);
     }
 
     public function render(): View

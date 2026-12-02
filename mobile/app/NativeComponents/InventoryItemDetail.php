@@ -6,25 +6,26 @@ use App\Actions\DuplicateItem;
 use App\Concerns\CallsTheServer;
 use App\Concerns\ChecksSunnySync;
 use App\Concerns\ChoosesInventoryParent;
+use App\Concerns\MakesLocalChanges;
 use App\Concerns\MovesItemToTeam;
 use App\Concerns\SelectsInventoryItems;
 use App\Concerns\ShowsQueuedChange;
 use App\Enums\ItemType;
+use App\Http\Integrations\Sunny\Changes;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\ServerOutcome;
-use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Icons\Android;
 use App\Icons\Ios;
+use App\Models\Item;
 use App\Models\ItemPhoto;
-use App\Models\PendingWrite;
 use App\Models\Team;
 use App\Support\ProblemNote;
 use App\Support\Toast;
 use App\Support\ToastAction;
 use App\Ui\Menu;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Attributes\On;
@@ -41,6 +42,7 @@ class InventoryItemDetail extends Component
         selectParent as protected chooseParent;
         selectTopLevel as protected chooseTopLevel;
     }
+    use MakesLocalChanges;
     use MovesItemToTeam;
     use SelectsInventoryItems;
     use ShowsQueuedChange;
@@ -172,22 +174,17 @@ class InventoryItemDetail extends Component
             return;
         }
 
-        try {
-            app(SunnyOutbox::class)->queue('items', $this->item['team_id'], [
-                'name' => $name,
-                'type' => ItemType::Bin->value,
-                'parent_id' => $this->item['id'],
-                'metadata' => null,
-            ]);
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to save on this phone. Try again.';
+        $added = $this->change(fn (Changes $changes): int => $changes->save(Item::class, [
+            'name' => $name,
+            'type' => ItemType::Bin->value,
+            'parent_id' => $this->item['id'],
+            'metadata' => null,
+        ], teamId: $this->item['team_id']));
 
+        if (! $added->ok) {
             return;
         }
 
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->error = '';
-        $this->refreshLocalSyncedData();
         Toast::success('Added '.$name.' to '.$this->item['name']);
     }
 
@@ -317,10 +314,7 @@ class InventoryItemDetail extends Component
 
     protected function hasUnsentChanges(): bool
     {
-        return $this->item['id'] < 0
-            || $this->queuedChange !== null
-            || PendingWrite::query()->forCurrentServer()->where('resource', 'item_photos')->get()
-                ->contains(fn (PendingWrite $write): bool => ($write->payload['item_id'] ?? null) === $this->item['id']);
+        return app(LocalChanges::class)->hasUnsent(Item::class, $this->item['id']);
     }
 
     /**
@@ -456,16 +450,9 @@ class InventoryItemDetail extends Component
             return;
         }
 
-        try {
-            app(SunnyOutbox::class)->delete('items', $this->item['team_id'], $this->item['id']);
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to delete on this phone. Try again.';
-
-            return;
+        if ($this->change(fn (Changes $changes) => $changes->delete(Item::class, $this->item['id']), 'Unable to delete on this phone. Try again.')->ok) {
+            $this->back();
         }
-
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->back();
     }
 
     protected function moveItem(): void
@@ -474,17 +461,9 @@ class InventoryItemDetail extends Component
             return;
         }
 
-        try {
-            app(SunnyOutbox::class)->queue('items', $this->item['team_id'], ['parent_id' => $this->parentId], $this->item['id']);
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to move it on this phone. Try again.';
-
+        if (! $this->change(fn (Changes $changes): int => $changes->save(Item::class, ['parent_id' => $this->parentId], $this->item['id']), 'Unable to move it on this phone. Try again.')->ok) {
             return;
         }
-
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->error = '';
-        $this->refreshLocalSyncedData();
 
         Toast::success(match (true) {
             $this->parent !== null => 'Moved to '.$this->parent['name'],
@@ -538,14 +517,10 @@ class InventoryItemDetail extends Component
         return [$this->item['id'], ...Inventory::descendantIdsOf($this->item['id'])];
     }
 
-    protected function queuedResource(): string
+    /** @return array{0: class-string, 1: int}|null */
+    protected function queuedRecord(): ?array
     {
-        return 'items';
-    }
-
-    protected function queuedRecordId(): ?int
-    {
-        return $this->item['id'] ?? null;
+        return $this->item === null ? null : [Item::class, $this->item['id']];
     }
 
     public function render(): View

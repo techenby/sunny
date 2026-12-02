@@ -1,11 +1,11 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\DeleteRecordRequest;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyWrites;
 use App\Models\Item;
-use App\Models\PendingWrite;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Testing\Native;
 use Saloon\Exceptions\Request\RequestException;
@@ -86,8 +86,9 @@ it('moves the picked things into another container', function () {
     expect(Item::find(7)->parent_id)->toBe(11)
         ->and(Item::find(10)->parent_id)->toBe(11)
         ->and(Item::find(8)->parent_id)->toBe(7)
-        ->and(PendingWrite::query()->orderBy('record_id')->get()->map(fn (PendingWrite $write): array => [$write->record_id, $write->payload['parent_id']])->all())
-        ->toBe([[7, 11], [10, 11]]);
+        ->and(app(LocalChanges::class)->queued(Item::class, 7))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->queued(Item::class, 10))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->queued(Item::class, 8))->toBeNull();
 });
 
 it('sends only the new place for each picked thing', function () {
@@ -108,7 +109,7 @@ it('sends only the new place for each picked thing', function () {
         Saloon::assertSent(fn (SaveRecordRequest $request): bool => $request->resolveEndpoint() === '/teams/family/items/'.$id
             && $request->body()->all() === ['parent_id' => 11]);
     }
-    expect(PendingWrite::count())->toBe(0);
+    expect(app(LocalChanges::class)->hasUnsent(Item::class, 7, 10))->toBeFalse();
 });
 
 it('never moves a picked container into itself or anything inside it', function () {
@@ -121,7 +122,8 @@ it('never moves a picked container into itself or anything inside it', function 
         ->call('selectParent', 7);
 
     expect(Item::find(7)->parent_id)->toBe(6)
-        ->and(PendingWrite::count())->toBe(0);
+        ->and(Item::find(8)->parent_id)->toBe(7)
+        ->and(app(LocalChanges::class)->hasUnsent(Item::class, 7, 8))->toBeFalse();
 });
 
 it('takes one picked thing out of every place', function () {
@@ -146,7 +148,7 @@ it('takes one picked thing out of every place', function () {
     Saloon::assertSentCount(1);
     Saloon::assertSent(fn (SaveRecordRequest $request): bool => $request->resolveEndpoint() === '/teams/family/items/10'
         && $request->body()->all() === ['parent_id' => null]);
-    expect(PendingWrite::count())->toBe(0);
+    expect(app(LocalChanges::class)->queued(Item::class, 10))->toBeNull();
 });
 
 it('leaves the single Move for the page itself', function () {
@@ -179,7 +181,7 @@ it('asks before deleting the picked things', function (array $picks, string $tit
 
     expect(Item::find(7))->not->toBeNull()
         ->and(Item::find(10))->not->toBeNull()
-        ->and(PendingWrite::count())->toBe(0);
+        ->and(app(LocalChanges::class)->hasUnsent(Item::class, 7, 10))->toBeFalse();
 })->with([
     'one' => [[10], 'Delete 1 thing?', 'The 1 thing you selected will be deleted for everyone on your team. Anything inside it will move to “Not in a place yet”.'],
     'several' => [[10, 7], 'Delete 2 things?', 'The 2 things you selected will be deleted for everyone on your team. Anything inside them will move to “Not in a place yet”.'],
@@ -201,8 +203,9 @@ it('deletes the picked things once confirmed', function () {
         ->and(Item::onlyTrashed()->orderBy('id')->pluck('id')->all())->toBe([7, 10])
         ->and(Item::find(8)->parent_id)->toBeNull()
         ->and(Item::find(9)->parent_id)->toBeNull()
-        ->and(PendingWrite::query()->orderBy('record_id')->get()->map->only('record_id', 'deletes')->all())
-        ->toBe([['record_id' => 7, 'deletes' => true], ['record_id' => 10, 'deletes' => true]]);
+        ->and(app(LocalChanges::class)->queued(Item::class, 7))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->queued(Item::class, 10))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->queued(Item::class, 8))->toBeNull();
 });
 
 it('keeps bulk changes on the phone until Sunny can be reached', function () {
@@ -228,11 +231,11 @@ it('keeps bulk changes on the phone until Sunny can be reached', function () {
         ->emitNative(ButtonPressed::class, ['index' => 1, 'label' => 'Delete', 'id' => 'delete-selected']);
 
     expect(fn () => app(SunnyWrites::class)->push())->toThrow(RequestException::class);
-    expect(PendingWrite::query()->orderBy('record_id')->get()->map->only('record_id', 'deletes', 'error')->all())->toBe([
-        ['record_id' => 7, 'deletes' => true, 'error' => null],
-        ['record_id' => 12, 'deletes' => true, 'error' => null],
-        ['record_id' => 15, 'deletes' => false, 'error' => null],
-    ])->and(Item::find(15)->parent_id)->toBe(6)
+    expect(Item::onlyTrashed()->orderBy('id')->pluck('id')->all())->toBe([7, 12])
+        ->and(app(LocalChanges::class)->queued(Item::class, 7))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->queued(Item::class, 12))->toBe(['error' => null])
+        ->and(app(LocalChanges::class)->queued(Item::class, 15))->toBe(['error' => null])
+        ->and(Item::find(15)->parent_id)->toBe(6)
         ->and(app(SunnySyncCoordinator::class)->isDue())->toBeTrue();
 
     Native::visit('/inventory/6')

@@ -9,6 +9,7 @@ use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Layouts\HidesTabBar;
+use App\Models\Recipe;
 use App\Support\Offline;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -140,7 +141,7 @@ class CreateRecipe extends Component implements HidesTabBar
             return;
         }
 
-        $this->saveRecord('recipes', $this->recipePayload());
+        $this->saveRecord(Recipe::class, $this->recipePayload(), photoPath: $this->photoPath);
     }
 
     public function render(): View

@@ -2,16 +2,19 @@
 
 namespace App\Concerns;
 
-use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\Changes;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
+use App\Models\Checklist;
+use App\Models\Item;
+use App\Models\Routine;
 use Closure;
-use Illuminate\Validation\ValidationException;
 use Native\Mobile\Attributes\Computed;
-use Throwable;
 
 trait SavesSunnyRecord
 {
+    use MakesLocalChanges;
+
     public bool $saving = false;
 
     public ?int $savedId = null;
@@ -29,7 +32,8 @@ trait SavesSunnyRecord
         $this->recordTeamId = $id ?? app(SunnyTeam::class)->current()?->id;
     }
 
-    protected function saveRecord(string $resource, array $payload, ?int $id = null, ?Closure $afterQueue = null, bool $openAfterSaving = false): void
+    /** @param class-string $model */
+    protected function saveRecord(string $model, array $fields, ?int $id = null, ?Closure $alongside = null, bool $openAfterSaving = false, ?string $photoPath = null): void
     {
         if ($this->saving || $this->savedId !== null) {
             return;
@@ -45,40 +49,32 @@ trait SavesSunnyRecord
             return;
         }
         $this->saving = true;
-        try {
-            $this->savedId = app(SunnyOutbox::class)->queue($resource, $this->teamId, $payload, $id, $this->photoPath ?? null);
-            $afterQueue?->__invoke($this->savedId, $this->teamId);
-            app(SunnySyncCoordinator::class)->dispatch();
-            if ($id !== null && ! $openAfterSaving) {
-                $this->back();
+        $saved = $this->change(function (Changes $changes) use ($model, $fields, $id, $alongside, $photoPath): int {
+            $savedId = $changes->save($model, $fields, $id, $this->teamId, $photoPath);
+            $alongside?->__invoke($changes, $savedId);
 
-                return;
-            }
-            $path = match ($resource) {
-                'items' => 'inventory',
-                'checklists' => 'lists',
-                'routines' => 'routines',
-                default => 'recipes',
-            };
-            $this->replace('/'.$path.'/'.$this->savedId);
-        } catch (Throwable $exception) {
-            $this->error = $this->saveFailureMessage($exception);
-        } finally {
-            $this->saving = false;
-        }
-    }
+            return $savedId;
+        });
+        $this->saving = false;
 
-    /**
-     * Explain to the user why a save couldn't be kept on this phone.
-     */
-    protected function saveFailureMessage(Throwable $exception): string
-    {
-        if ($exception instanceof ValidationException) {
-            return collect($exception->errors())->flatten()->first() ?? 'Check the form and try again.';
+        if (! $saved->ok) {
+            return;
         }
 
-        report($exception);
+        $this->savedId = $saved->value;
 
-        return 'Unable to save on this phone. Try again.';
+        if ($id !== null && ! $openAfterSaving) {
+            $this->back();
+
+            return;
+        }
+
+        $path = match ($model) {
+            Item::class => 'inventory',
+            Checklist::class => 'lists',
+            Routine::class => 'routines',
+            default => 'recipes',
+        };
+        $this->replace('/'.$path.'/'.$this->savedId);
     }
 }

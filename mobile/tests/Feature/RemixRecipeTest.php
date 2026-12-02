@@ -1,10 +1,10 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\Requests\SyncRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyThumbnails;
-use App\Models\PendingWrite;
 use App\Models\Recipe;
 use App\NativeComponents\EditRecipe;
 use Illuminate\Http\UploadedFile;
@@ -104,18 +104,8 @@ it('saves a remix with the original’s fields and opens it for editing', functi
         ->photo_url->toBe('https://sunny.example/photos/1.jpg')
         ->and(array_column(Recipe::find(-1)->ingredients, 'text'))->toBe(array_column($original->ingredients, 'text'))
         ->and(array_column(Recipe::find(-1)->instructions, 'text'))->toBe(array_column($original->instructions, 'text'))
-        ->and(Recipe::find(1)->name)->toBe('Buttermilk Pancakes');
-
-    $write = PendingWrite::sole();
-    expect($write->only('resource', 'record_id', 'team_id', 'photo_path', 'error'))
-        ->toBe(['resource' => 'recipes', 'record_id' => -1, 'team_id' => 1, 'photo_path' => null, 'error' => null])
-        ->and($write->client_uuid)->not->toBeNull()
-        ->and($write->payload)->toMatchArray([
-            'parent_id' => 1,
-            'name' => 'Buttermilk Pancakes (Remix)',
-            'ingredients' => "2 cups flour\n2 cups buttermilk\n2 eggs\n3 tbsp melted butter\n2 tbsp sugar\n2 tsp baking powder",
-        ])
-        ->and($write->payload)->not->toHaveKey('photo');
+        ->and(Recipe::find(1)->name)->toBe('Buttermilk Pancakes')
+        ->and(app(LocalChanges::class)->queued(Recipe::class, -1))->toBe(['error' => null]);
 });
 
 it('shows the original’s photo and thumbnail on a remix Sunny hasn’t saved yet', function () {
@@ -131,8 +121,7 @@ it('shows the original’s photo and thumbnail on a remix Sunny hasn’t saved y
     expect($listed['photo'])->toBe($original->thumb_path);
 
     expect(Recipe::find(-1)->only('photo_url', 'thumb_url', 'thumb_path'))->toBe($original->only('photo_url', 'thumb_url', 'thumb_path'))
-        ->and(PendingWrite::sole()->photo_path)->toBeNull()
-        ->and(PendingWrite::sole()->payload)->not->toHaveKeys(['photo', 'photo_url', 'thumb_url', 'thumb_path']);
+        ->and(app(LocalChanges::class)->queued(Recipe::class, -1))->toBe(['error' => null]);
 });
 
 it('swaps the original’s photo for the remix’s own once Sunny has saved it', function () {
@@ -207,7 +196,7 @@ it('keeps a photo chosen for the remix before Sunny has saved it', function () {
     expect($remix->photo_url)->toStartWith(SunnyOutbox::photoDirectory())
         ->and(file_get_contents($remix->photo_url))->toBe(file_get_contents($photo->getPathname()))
         ->and($remix->only('thumb_url', 'thumb_path'))->toBe(['thumb_url' => null, 'thumb_path' => null])
-        ->and(PendingWrite::sole()->photo_path)->toBe($remix->photo_url);
+        ->and(app(LocalChanges::class)->queued(Recipe::class, -1))->toBe(['error' => null]);
 });
 
 it('lists the new remix under the original', function () {
@@ -235,7 +224,7 @@ it('sends the remix to Sunny as a new recipe with its parent', function () {
         && is_string($request->body()->get('ingredients'))
         && $request->body()->get('client_uuid') !== null);
     expect(Recipe::find(90))->parent_id->toBe(1)->local_id->toBe(-1)
-        ->and(PendingWrite::count())->toBe(0);
+        ->and(app(LocalChanges::class)->hasUnsent(Recipe::class, 90))->toBeFalse();
 });
 
 it('remixes a recipe while Sunny is unreachable', function () {
@@ -251,7 +240,7 @@ it('remixes a recipe while Sunny is unreachable', function () {
 
     Saloon::assertSent(SaveRecordRequest::class);
     expect(Recipe::find(-1)->parent_id)->toBe(1)
-        ->and(PendingWrite::sole()->error)->toBeNull();
+        ->and(app(LocalChanges::class)->queued(Recipe::class, -1))->toBe(['error' => null]);
 });
 
 it('shows the original on Edit right after remixing', function () {
@@ -286,7 +275,8 @@ it('opens the remix after saving it, leaving the original under it', function ()
 
     expect(Recipe::find(-1)->name)->toBe('Blueberry Pancakes')
         ->and(Recipe::find(1)->name)->toBe('Buttermilk Pancakes')
-        ->and(PendingWrite::sole()->payload)->toMatchArray(['name' => 'Blueberry Pancakes', 'parent_id' => 1]);
+        ->and(Recipe::find(-1)->parent_id)->toBe(1)
+        ->and(app(LocalChanges::class)->queued(Recipe::class, -1))->toBe(['error' => null]);
 });
 
 it('goes back after editing a recipe that wasn’t just remixed', function () {

@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
+use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Models\Recipe;
 use App\NativeComponents\RecipeDetail;
 use App\NativeComponents\Recipes;
+use Illuminate\Support\Facades\DB;
+use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Testing\Native;
+use Saloon\Http\Faking\MockResponse;
 
 beforeEach(fn () => seedSunnyData());
 
@@ -195,3 +200,18 @@ test('only a web address counts as a recipe source link', function (string $sour
     'javascript' => ['javascript://%0aalert(1)', false],
     'a cookbook' => ['Grandma’s cookbook', false],
 ]);
+
+it('says so and keeps the refused change when it can’t be discarded', function () {
+    Native::fakeBridge()->respondTo('SecureStorage.Get', ['value' => 'saved-token']);
+    Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 403)]);
+    Native::visit('/recipes/1/edit')->set('name', 'Unsaved')->tap('edit-recipe-submit');
+    DB::statement("CREATE TRIGGER keep_queued_changes BEFORE DELETE ON sunny_pending_writes BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
+
+    Native::visit('/recipes/1')
+        ->emitNative(ButtonPressed::class, ['index' => 1, 'label' => 'Discard', 'id' => 'discard-queued-change'])
+        ->assertSee('Unable to discard this change on this phone. Try again.')
+        ->assertSee('Not saved');
+
+    expect(app(LocalChanges::class)->queued(Recipe::class, 1)['error'])->not->toBeNull()
+        ->and(Recipe::find(1)->name)->toBe('Unsaved');
+});

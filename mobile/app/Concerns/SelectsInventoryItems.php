@@ -3,13 +3,11 @@
 namespace App\Concerns;
 
 use App\Enums\ItemType;
-use App\Http\Integrations\Sunny\SunnyOutbox;
-use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\Changes;
+use App\Models\Item;
 use App\NativeComponents\Inventory;
 use App\Support\Toast;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Edge\Layouts\Builders\TabBarOptions;
 use Native\Mobile\Facades\Dialog;
@@ -91,23 +89,18 @@ trait SelectsInventoryItems
             return;
         }
 
-        try {
-            DB::transaction(function () use ($items): void {
-                foreach ($items as $item) {
-                    app(SunnyOutbox::class)->queue('items', $item['team_id'], ['parent_id' => $this->parentId], $item['id']);
-                }
-            });
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to move them on this phone. Try again.';
+        $moved = $this->change(function (Changes $changes) use ($items): void {
+            foreach ($items as $item) {
+                $changes->save(Item::class, ['parent_id' => $this->parentId], $item['id']);
+            }
+        }, 'Unable to move them on this phone. Try again.');
 
+        if (! $moved->ok) {
             return;
         }
 
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->error = '';
         $destination = $this->parentId === null ? null : Inventory::find($this->parentId);
         $this->stopSelecting();
-        $this->refreshLocalSyncedData();
 
         $count = count($items);
         Toast::success(match (true) {
@@ -142,22 +135,17 @@ trait SelectsInventoryItems
             return;
         }
 
-        try {
-            DB::transaction(function () use ($items): void {
-                foreach ($items as $item) {
-                    app(SunnyOutbox::class)->delete('items', $item['team_id'], $item['id']);
-                }
-            });
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to delete them on this phone. Try again.';
+        $deleted = $this->change(function (Changes $changes) use ($items): void {
+            foreach ($items as $item) {
+                $changes->delete(Item::class, $item['id']);
+            }
+        }, 'Unable to delete them on this phone. Try again.');
 
+        if (! $deleted->ok) {
             return;
         }
 
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->error = '';
         $this->stopSelecting();
-        $this->refreshLocalSyncedData();
         Toast::success(trans_choice('Deleted :count thing|Deleted :count things', count($items)));
     }
 

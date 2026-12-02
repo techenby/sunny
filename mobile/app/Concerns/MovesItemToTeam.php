@@ -4,12 +4,12 @@ namespace App\Concerns;
 
 use App\Actions\MoveItemToTeam;
 use App\Enums\ItemType;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Models\Item;
-use App\Models\PendingWrite;
 use App\Models\Team;
 use App\NativeComponents\Inventory;
 use App\Support\ProblemNote;
@@ -208,10 +208,7 @@ trait MovesItemToTeam
 
     protected function hasUnsentChangesWithin(int $id): bool
     {
-        $ids = [$id, ...Inventory::descendantIdsOf($id)];
-
-        return PendingWrite::query()->forCurrentServer()->whereIn('resource', ['items', 'item_photos'])->get()
-            ->contains(fn (PendingWrite $write): bool => in_array($write->resource === 'items' ? $write->record_id : ($write->payload['item_id'] ?? null), $ids, true));
+        return app(LocalChanges::class)->hasUnsent(Item::class, $id, ...Inventory::descendantIdsOf($id));
     }
 
     private static function movedToTeamKey(int $parentId): string

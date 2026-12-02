@@ -326,6 +326,15 @@ class SunnyOutbox
         return $write === null ? null : ['error' => $write->error];
     }
 
+    public function teamOf(string $resource, int $id): int
+    {
+        $record = SunnyStore::model($resource)::query()->where('server', SunnyStore::server())->find($id)
+            ?? $this->gone('record', 'This is no longer available.');
+        $owner = SunnyStore::owner($resource);
+
+        return $owner === null ? $record->team_id : $this->teamOf($owner[0], $record->{$owner[1]});
+    }
+
     public function hasPending(): bool
     {
         return PendingWrite::query()->forCurrentServer()->whereNull('error')->exists();

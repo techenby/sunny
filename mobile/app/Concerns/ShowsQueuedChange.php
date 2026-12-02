@@ -2,41 +2,40 @@
 
 namespace App\Concerns;
 
-use App\Http\Integrations\Sunny\SunnyOutbox;
-use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\Changes;
+use App\Http\Integrations\Sunny\LocalChanges;
+use App\Models\Checklist;
+use App\Models\Item;
+use App\Models\Routine;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Attributes\On;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Facades\Dialog;
 
-/**
- * Whether the record on screen has a change still waiting to reach Sunny,
- * and a way to throw that change away, after confirming, once Sunny has
- * refused it.
- */
 trait ShowsQueuedChange
 {
     /** @return array{error: string|null}|null */
     #[Computed]
     public function queuedChange(): ?array
     {
-        $id = $this->queuedRecordId();
+        $record = $this->queuedRecord();
 
-        return $id === null ? null : app(SunnyOutbox::class)->status($this->queuedResource(), $id);
+        return $record === null ? null : app(LocalChanges::class)->queued(...$record);
     }
 
     public function confirmDiscardQueuedChange(): void
     {
-        $id = $this->queuedRecordId();
+        $record = $this->queuedRecord();
 
-        if ($id === null || $this->queuedChange === null) {
+        if ($record === null || $this->queuedChange === null) {
             return;
         }
 
-        $noun = match ($this->queuedResource()) {
-            'items' => 'thing',
-            'checklists' => 'list',
-            'routines' => 'routine',
+        [$model, $id] = $record;
+        $noun = match ($model) {
+            Item::class => 'thing',
+            Checklist::class => 'list',
+            Routine::class => 'routine',
             default => 'recipe',
         };
 
@@ -58,25 +57,19 @@ trait ShowsQueuedChange
 
     public function discardQueuedChange(): void
     {
-        $id = $this->queuedRecordId();
+        $record = $this->queuedRecord();
 
-        if ($id === null || $this->queuedChange === null) {
+        if ($record === null || $this->queuedChange === null) {
             return;
         }
 
-        app(SunnyOutbox::class)->discard($this->queuedResource(), $id);
-        app(SunnySyncCoordinator::class)->dispatch();
+        [$model, $id] = $record;
 
-        if ($id < 0) {
+        if ($this->change(fn (Changes $changes) => $changes->discard($model, $id), 'Unable to discard this change on this phone. Try again.')->ok && $id < 0) {
             $this->back();
-
-            return;
         }
-
-        $this->refreshLocalSyncedData();
     }
 
-    abstract protected function queuedResource(): string;
-
-    abstract protected function queuedRecordId(): ?int;
+    /** @return array{0: class-string, 1: int}|null */
+    abstract protected function queuedRecord(): ?array;
 }

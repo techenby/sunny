@@ -290,6 +290,20 @@ class SunnyStore
         };
     }
 
+    /** @param class-string<Recipe|Item|ItemPhoto|Checklist|ChecklistItem|Routine|RoutineStep> $model */
+    public static function type(string $model): string
+    {
+        return match ($model) {
+            Recipe::class => 'recipes',
+            Item::class => 'items',
+            ItemPhoto::class => 'item_photos',
+            Checklist::class => 'checklists',
+            ChecklistItem::class => 'checklist_items',
+            Routine::class => 'routines',
+            RoutineStep::class => 'routine_steps',
+        };
+    }
+
     /** @return array{0: string, 1: string, 2: string}|null */
     public static function owner(string $type): ?array
     {

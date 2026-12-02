@@ -5,6 +5,7 @@ namespace App\NativeComponents;
 use App\Concerns\ChecksSunnySync;
 use App\Concerns\ManagesRecipeForm;
 use App\Layouts\HidesTabBar;
+use App\Models\Recipe;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 
@@ -77,7 +78,7 @@ class EditRecipe extends Component implements HidesTabBar
             return;
         }
 
-        $this->saveRecord('recipes', $this->recipePayload(), $this->recipe['id'], openAfterSaving: $this->justRemixed);
+        $this->saveRecord(Recipe::class, $this->recipePayload(), $this->recipe['id'], openAfterSaving: $this->justRemixed, photoPath: $this->photoPath);
     }
 
     public function render(): View

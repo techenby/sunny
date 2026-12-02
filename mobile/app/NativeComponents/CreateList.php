@@ -5,6 +5,7 @@ namespace App\NativeComponents;
 use App\Concerns\ChecksSunnySync;
 use App\Concerns\ManagesListForm;
 use App\Layouts\HidesTabBar;
+use App\Models\Checklist;
 use Illuminate\View\View;
 
 class CreateList extends Component implements HidesTabBar
@@ -25,7 +26,7 @@ class CreateList extends Component implements HidesTabBar
             return;
         }
 
-        $this->saveRecord('checklists', [...$this->listPayload(), ...$this->ownerPayload(creating: true)]);
+        $this->saveRecord(Checklist::class, [...$this->listPayload(), ...$this->ownerPayload(creating: true)]);
     }
 
     public function render(): View

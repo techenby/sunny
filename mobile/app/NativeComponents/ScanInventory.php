@@ -6,12 +6,14 @@ use App\Concerns\ChecksSunnySync;
 use App\Concerns\ChoosesInventoryParent;
 use App\Concerns\SavesSunnyRecord;
 use App\Enums\ItemType;
-use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\Changes;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Icons\Android;
 use App\Icons\Ios;
+use App\Models\Item;
 use App\Models\ScanDraft;
 use App\Support\NameSuggestions;
 use Illuminate\Support\Arr;
@@ -33,7 +35,6 @@ use Sunny\ItemScanner\Events\ItemIdentified;
 use Sunny\ItemScanner\Events\ItemRepeated;
 use Sunny\ItemScanner\Events\PhotoCaptured;
 use Sunny\ItemScanner\Facades\ItemScanner;
-use Throwable;
 
 /**
  * Photograph items one at a time, then add them all to Sunny in one go. When
@@ -320,29 +321,45 @@ class ScanInventory extends Component
         $this->saving = true;
 
         try {
-            foreach (array_reverse($this->candidates, preserve_keys: true) as $index => $candidate) {
-                try {
-                    app(SunnyOutbox::class)->queue(
-                        'items',
-                        $this->teamId,
-                        $this->candidatePayload($candidate),
-                        photoPath: is_file($candidate['photoPath']) ? $candidate['photoPath'] : null,
-                    );
-                } catch (Throwable $exception) {
-                    $this->candidates[$index]['error'] = $this->saveFailureMessage($exception);
-                    $this->error = 'Some things weren’t added. Fix the one marked below and try again.';
+            $refused = null;
+            $saved = $this->change(function () use (&$refused): array {
+                $added = [];
 
-                    break;
+                foreach (array_reverse($this->candidates, preserve_keys: true) as $index => $candidate) {
+                    $outcome = app(LocalChanges::class)->make(fn (Changes $changes): int => $changes->save(
+                        Item::class,
+                        $this->candidatePayload($candidate),
+                        teamId: $this->teamId,
+                        photo: is_file($candidate['photoPath']) ? $candidate['photoPath'] : null,
+                    ));
+
+                    if (! $outcome->ok) {
+                        $refused = [$index, $outcome->message];
+
+                        break;
+                    }
+
+                    $added[] = $index;
                 }
 
-                ScanDraft::forgetPhoto($candidate['photoPath']);
-                unset($this->candidates[$index]);
+                return $added;
+            });
+
+            if ($saved->ok) {
+                foreach ($saved->value as $index) {
+                    ScanDraft::forgetPhoto($this->candidates[$index]['photoPath']);
+                    unset($this->candidates[$index]);
+                }
+
+                if ($refused !== null) {
+                    $this->candidates[$refused[0]]['error'] = $refused[1] ?? self::SAVE_FAILURE;
+                    $this->error = 'Some things weren’t added. Fix the one marked below and try again.';
+                }
             }
         } finally {
             $this->candidates = array_values($this->candidates);
             $this->saving = false;
             $this->persistDraft();
-            app(SunnySyncCoordinator::class)->dispatch();
         }
 
         if ($this->error !== '') {

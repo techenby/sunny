@@ -1,8 +1,8 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Models\Item;
-use App\Models\PendingWrite;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Testing\Native;
 
@@ -16,7 +16,7 @@ it('asks before deleting an item', function () {
         ->emitNative(ButtonPressed::class, ['index' => 0, 'label' => 'Cancel', 'id' => 'delete-item'])
         ->assertNoNavigation();
 
-    expect(Item::find(8))->not->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(Item::find(8))->not->toBeNull()->and(app(LocalChanges::class)->hasUnsent(Item::class, 8))->toBeFalse();
 });
 
 it('deletes an item once confirmed', function () {
@@ -26,7 +26,8 @@ it('deletes an item once confirmed', function () {
         ->assertWentBack();
 
     expect(Item::find(8))->toBeNull()
-        ->and(PendingWrite::sole()->only('resource', 'record_id', 'deletes'))->toBe(['resource' => 'items', 'record_id' => 8, 'deletes' => true]);
+        ->and(Item::onlyTrashed()->find(8))->not->toBeNull()
+        ->and(app(LocalChanges::class)->queued(Item::class, 8))->toBe(['error' => null]);
     Native::visit('/inventory/7')->assertDontSee('Cordless drill')->assertSee('Tape measure');
 });
 
@@ -42,7 +43,7 @@ it('moves what was inside a deleted container out of every place, like Sunny doe
     expect(Item::find(7))->toBeNull()
         ->and(Item::find(8)->parent_id)->toBeNull()
         ->and(Item::find(9)->parent_id)->toBeNull()
-        ->and(PendingWrite::query()->where('record_id', 9)->sole()->payload['parent_id'])->toBeNull();
+        ->and(app(LocalChanges::class)->queued(Item::class, 9))->toBe(['error' => null]);
     Native::visit('/inventory')->assertSee('Cordless drill')->assertSee('Socket set');
 });
 
@@ -54,5 +55,5 @@ it('deletes an item that never reached Sunny without queueing anything', functio
         ->emitNative(ButtonPressed::class, ['index' => 1, 'label' => 'Delete', 'id' => 'delete-item'])
         ->assertWentBack();
 
-    expect(Item::find($id))->toBeNull()->and(PendingWrite::count())->toBe(0);
+    expect(Item::withTrashed()->find($id))->toBeNull()->and(app(LocalChanges::class)->queued(Item::class, $id))->toBeNull();
 });

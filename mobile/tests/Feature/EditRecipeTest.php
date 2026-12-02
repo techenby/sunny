@@ -1,7 +1,7 @@
 <?php
 
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
-use App\Models\PendingWrite;
 use App\Models\Recipe;
 use App\NativeComponents\EditRecipe;
 use Native\Mobile\Testing\Native;
@@ -92,7 +92,7 @@ it('keeps the recipe edit queued on the phone when Sunny rejects the session', f
         ->assertSet('error', '')
         ->assertWentBack();
 
-    expect(PendingWrite::sole()->error)->toBeNull();
+    expect(app(LocalChanges::class)->queued(Recipe::class, 1))->toBe(['error' => null]);
 });
 
 it('explains when the recipe does not exist', function () {

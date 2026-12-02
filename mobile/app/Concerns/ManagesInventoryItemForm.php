@@ -3,6 +3,8 @@
 namespace App\Concerns;
 
 use App\Enums\ItemType;
+use App\Http\Integrations\Sunny\Changes;
+use App\Models\Item;
 use Native\Mobile\Attributes\Computed;
 
 /**
@@ -120,7 +122,7 @@ trait ManagesInventoryItemForm
 
     protected function saveItem(?int $id = null): void
     {
-        $this->saveRecord('items', $this->itemPayload(), $id, fn (int $itemId, int $teamId) => $this->queuePhotos($itemId, $teamId));
+        $this->saveRecord(Item::class, $this->itemPayload(), $id, fn (Changes $changes, int $itemId) => $this->arrangePhotos($changes, $itemId));
     }
 
     protected function validationError(): string

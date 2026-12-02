@@ -7,6 +7,7 @@ use App\Concerns\ManagesRoutineForm;
 use App\Enums\RoutineFrequency;
 use App\Enums\TimeOfDay;
 use App\Layouts\HidesTabBar;
+use App\Models\Routine;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 
@@ -45,7 +46,7 @@ class EditRoutine extends Component implements HidesTabBar
             return;
         }
 
-        $this->saveRecord('routines', [...$this->routinePayload(), ...$this->ownerPayload(creating: false)], $this->routine['id']);
+        $this->saveRecord(Routine::class, [...$this->routinePayload(), ...$this->ownerPayload(creating: false)], $this->routine['id']);
     }
 
     public function render(): View
