@@ -157,14 +157,14 @@ class SunnyWrites
 
             if ($current !== null && $current->version === $write->version && $write->isCreate() && isset($write->payload['step_order'])) {
                 $current->update(['payload' => Arr::only($current->payload, 'step_order'), 'client_uuid' => null]);
-                $this->store->saveRecord($write->resource, $record);
+                $this->store->saveRecord(SyncedKind::from($write->resource), $record);
 
                 return;
             }
 
             if ($current === null || $current->version === $write->version) {
                 $current?->delete();
-                $this->store->saveRecord($write->resource, $record);
+                $this->store->saveRecord(SyncedKind::from($write->resource), $record);
 
                 return;
             }
@@ -216,7 +216,7 @@ class SunnyWrites
             $current->delete();
 
             if (is_array($record) && ($record['id'] ?? null) === $write->record_id && ($record['team_id'] ?? null) === $write->team_id) {
-                $this->store->saveRecord('items', $record);
+                $this->store->saveRecord(SyncedKind::Items, $record);
             }
         });
     }

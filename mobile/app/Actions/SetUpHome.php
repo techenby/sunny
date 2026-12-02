@@ -11,6 +11,7 @@ use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Onboarding;
 use App\Models\Team;
 use Illuminate\Support\Facades\DB;
@@ -110,7 +111,7 @@ class SetUpHome
         }
 
         if (is_array($record) && is_int($record['id'] ?? null) && ($record['team_id'] ?? null) === $team->id) {
-            $this->store->saveRecord('recipes', $record);
+            $this->store->saveRecord(SyncedKind::Recipes, $record);
         }
     }
 }

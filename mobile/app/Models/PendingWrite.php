@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\StoredFilePath;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SyncedKind;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -26,7 +27,7 @@ class PendingWrite extends Model
         $query->where('server', SunnyStore::server());
     }
 
-    public function scopeFor(Builder $query, string $resource, int $recordId): void
+    public function scopeFor(Builder $query, SyncedKind|string $resource, int $recordId): void
     {
         $query->forCurrentServer()->where('resource', $resource)->where('record_id', $recordId);
     }

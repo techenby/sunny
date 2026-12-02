@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Http\Integrations\Sunny\Requests\SaveSharedRecipeRequest;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\PendingWrite;
 use App\Models\Team;
 use UnexpectedValueException;
@@ -28,8 +29,8 @@ class SaveSharedRecipe
             throw new UnexpectedValueException('The server didn’t confirm the save.');
         }
 
-        if (! PendingWrite::query()->for('recipes', $record['id'])->exists()) {
-            $this->store->saveRecord('recipes', $record);
+        if (! PendingWrite::query()->for(SyncedKind::Recipes, $record['id'])->exists()) {
+            $this->store->saveRecord(SyncedKind::Recipes, $record);
         }
 
         return ['id' => $record['id'], 'created' => $response->status() === 201];

@@ -6,6 +6,7 @@ use App\Http\Integrations\Sunny\Requests\ChecklistActionRequest;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
 use App\Models\Team;
@@ -443,7 +444,7 @@ it('clears a typed link', function () {
 });
 
 it('edits an item’s name and link', function () {
-    app(SunnyStore::class)->saveRecord('checklist_items', ['id' => 5, 'checklist_id' => 3, 'name' => 'Lego set', 'url' => 'https://www.lego.com', 'position' => 1]);
+    app(SunnyStore::class)->saveRecord(SyncedKind::ChecklistItems, ['id' => 5, 'checklist_id' => 3, 'name' => 'Lego set', 'url' => 'https://www.lego.com', 'position' => 1]);
 
     $screen = Native::visit('/lists/3')
         ->press('editItem(5)')
@@ -461,7 +462,7 @@ it('edits an item’s name and link', function () {
 });
 
 it('adds a link to an item on a wish list but not on other lists', function () {
-    app(SunnyStore::class)->saveRecord('checklist_items', ['id' => 5, 'checklist_id' => 3, 'name' => 'Field Notes', 'position' => 1]);
+    app(SunnyStore::class)->saveRecord(SyncedKind::ChecklistItems, ['id' => 5, 'checklist_id' => 3, 'name' => 'Field Notes', 'position' => 1]);
 
     Native::visit('/lists/3')
         ->press('editItem(5)')

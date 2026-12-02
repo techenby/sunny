@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Http\Integrations\Sunny\Requests\ShareRecipeRequest;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Team;
 use UnexpectedValueException;
 
@@ -29,7 +30,7 @@ class ShareRecipe
             throw new UnexpectedValueException('The server didn’t confirm the change.');
         }
 
-        $this->store->saveRecord('recipes', $record);
+        $this->store->saveRecord(SyncedKind::Recipes, $record);
 
         return $record;
     }

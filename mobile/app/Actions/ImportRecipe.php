@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Http\Integrations\Sunny\Requests\ImportRecipeRequest;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SyncedKind;
 use Illuminate\Auth\AuthenticationException;
 use JsonException;
 use RuntimeException;
@@ -50,7 +51,7 @@ class ImportRecipe
             return ['status' => 'error', 'message' => 'The server sent back something unexpected. Try again in a moment.'];
         }
 
-        $this->store->saveRecord('recipes', $record);
+        $this->store->saveRecord(SyncedKind::Recipes, $record);
 
         return ['status' => 'imported', 'id' => $record['id']];
     }

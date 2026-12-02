@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Http\Integrations\Sunny\Requests\DuplicateItemRequest;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Team;
 use Illuminate\Support\Facades\DB;
 use UnexpectedValueException;
@@ -30,7 +31,7 @@ class DuplicateItem
 
         throw_if($copies->isEmpty(), UnexpectedValueException::class, 'The server didn’t confirm the copies.');
 
-        DB::transaction(fn () => $copies->each(fn (array $record) => $this->store->saveRecord('items', $record)));
+        DB::transaction(fn () => $copies->each(fn (array $record) => $this->store->saveRecord(SyncedKind::Items, $record)));
 
         return $copies->count();
     }

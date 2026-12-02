@@ -8,6 +8,7 @@ use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
 use App\Models\Item;
@@ -181,7 +182,7 @@ it('counts a photo waiting to be added as a change to its thing', function (): v
 
 it('puts photos in order, makes the first the cover and sends the order', function (): void {
     foreach ([501, 502, 503] as $position => $id) {
-        app(SunnyStore::class)->saveRecord('item_photos', [
+        app(SunnyStore::class)->saveRecord(SyncedKind::ItemPhotos, [
             'id' => $id, 'item_id' => 3, 'position' => $position, 'url' => "https://sunny.example/photos/{$id}.jpg", 'thumb_url' => null,
             'created_at' => '2026-11-16T10:00:00Z', 'updated_at' => '2026-11-16T10:00:00Z',
         ]);

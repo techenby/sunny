@@ -58,25 +58,24 @@ class SunnyStore
                 ($this->personalTeam() ?? Team::query()->where('server', self::server())->orderBy('id')->first())?->update(['is_active' => true]);
             }
 
-            foreach (['recipes', 'items', 'checklists', 'checklist_items', 'routines', 'routine_steps'] as $type) {
-                $model = self::model($type);
-                $pendingIds = $pending->where('resource', $type)->pluck('record_id');
-                $pendingUuids = $pending->where('resource', $type)->pluck('client_uuid')->filter();
-                $owner = self::owner($type);
-                [$ownerKey, $ownerIds] = $owner !== null ? [$owner[1], self::model($owner[0])::query()->pluck('id')] : ['team_id', $teamIds];
-                $records = collect($snapshot[$type])->filter(fn (array $record): bool => ($type === 'items' || empty($record['deleted_at'])) && $ownerIds->contains($record[$ownerKey]));
-                self::stored($type)->whereNotIn('id', $records->pluck('id')->merge($pendingIds))->forceDelete();
+            foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->inSnapshot()) as $kind) {
+                $pendingIds = $pending->where('resource', $kind->value)->pluck('record_id');
+                $pendingUuids = $pending->where('resource', $kind->value)->pluck('client_uuid')->filter();
+                $owner = $kind->owner();
+                [$ownerKey, $ownerIds] = $owner !== null ? [$owner[1], $owner[0]->model()::query()->pluck('id')] : ['team_id', $teamIds];
+                $records = collect($snapshot[$kind->value])->filter(fn (array $record): bool => ($kind->keepsDeleted() || empty($record['deleted_at'])) && $ownerIds->contains($record[$ownerKey]));
+                $kind->stored()->whereNotIn('id', $records->pluck('id')->merge($pendingIds))->forceDelete();
                 $records = $records->reject(fn (array $record): bool => $pendingIds->contains($record['id']) || $pendingUuids->contains($record['client_uuid'] ?? null));
                 foreach ($records as $record) {
-                    $this->saveRecord($type, $record);
+                    $this->saveRecord($kind, $record);
                 }
             }
 
-            foreach (['item_photos', 'checklist_items', 'routine_steps'] as $type) {
-                [$ownerType, $ownerKey] = self::owner($type);
-                $orphans = self::model($type)::query()->whereNotIn($ownerKey, self::stored($ownerType)->select('id'))->pluck('id');
-                PendingWrite::query()->where('resource', $type)->whereIn('record_id', $orphans)->delete();
-                self::model($type)::query()->whereKey($orphans)->delete();
+            foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->owner() !== null) as $kind) {
+                [$ownerKind, $ownerKey] = $kind->owner();
+                $orphans = $kind->model()::query()->whereNotIn($ownerKey, $ownerKind->stored()->select('id'))->pluck('id');
+                PendingWrite::query()->where('resource', $kind->value)->whereIn('record_id', $orphans)->delete();
+                $kind->model()::query()->whereKey($orphans)->delete();
             }
 
             $this->saveRoutineOccurrences(
@@ -116,19 +115,19 @@ class SunnyStore
         });
     }
 
-    public function saveRecord(string $type, array $record): void
+    public function saveRecord(SyncedKind $kind, array $record): void
     {
-        $fields = self::storedFields($type);
-        self::stored($type)->updateOrCreate(['id' => $record['id']], ['server' => self::server(), ...array_fill_keys($fields, null), ...Arr::only($record, $fields)]);
+        $fields = $kind->storedFields();
+        $kind->stored()->updateOrCreate(['id' => $record['id']], ['server' => self::server(), ...array_fill_keys($fields, null), ...Arr::only($record, $fields)]);
 
-        if ($type === 'items' && is_array($record['photos'] ?? null)) {
+        if ($kind === SyncedKind::Items && is_array($record['photos'] ?? null)) {
             $this->savePhotos($record['id'], $record['photos']);
         }
     }
 
     public function savePhotos(int $itemId, array $photos): void
     {
-        $pending = PendingWrite::query()->forCurrentServer()->where('resource', 'item_photos')->get();
+        $pending = PendingWrite::query()->forCurrentServer()->where('resource', SyncedKind::ItemPhotos)->get();
         $pendingIds = $pending->pluck('record_id');
         $pendingUuids = $pending->pluck('client_uuid')->filter();
         $photos = collect($photos)->filter(fn (mixed $photo): bool => is_array($photo) && is_int($photo['id'] ?? null));
@@ -136,7 +135,7 @@ class SunnyStore
         ItemPhoto::query()->where('item_id', $itemId)->whereNotIn('id', $photos->pluck('id')->merge($pendingIds))->where('id', '>', 0)->delete();
 
         $photos->reject(fn (array $photo): bool => $pendingIds->contains($photo['id']) || $pendingUuids->contains($photo['client_uuid'] ?? null))
-            ->each(fn (array $photo) => $this->saveRecord('item_photos', [...$photo, 'item_id' => $itemId]));
+            ->each(fn (array $photo) => $this->saveRecord(SyncedKind::ItemPhotos, [...$photo, 'item_id' => $itemId]));
     }
 
     /**
@@ -180,16 +179,16 @@ class SunnyStore
             RoutineOccurrenceStep::query()->delete();
             RoutineOccurrence::query()->delete();
             DB::table('routine_days')->delete();
-            Item::withTrashed()->whereNotIn('id', $pending->where('resource', 'items')->pluck('record_id')
-                ->merge($pending->where('resource', 'item_photos')->pluck('payload.item_id')))->forceDelete();
-            ItemPhoto::query()->whereNotIn('id', $pending->where('resource', 'item_photos')->pluck('record_id'))->delete();
-            Recipe::query()->whereNotIn('id', $pending->where('resource', 'recipes')->pluck('record_id'))->delete();
-            ChecklistItem::query()->whereNotIn('id', $pending->where('resource', 'checklist_items')->pluck('record_id'))->delete();
-            Checklist::query()->whereNotIn('id', $pending->where('resource', 'checklists')->pluck('record_id')
-                ->merge($pending->where('resource', 'checklist_items')->pluck('payload.checklist_id')))->delete();
-            RoutineStep::query()->whereNotIn('id', $pending->where('resource', 'routine_steps')->pluck('record_id'))->delete();
-            Routine::query()->whereNotIn('id', $pending->where('resource', 'routines')->pluck('record_id')
-                ->merge($pending->where('resource', 'routine_steps')->pluck('payload.routine_id')))->delete();
+            Item::withTrashed()->whereNotIn('id', $pending->where('resource', SyncedKind::Items->value)->pluck('record_id')
+                ->merge($pending->where('resource', SyncedKind::ItemPhotos->value)->pluck('payload.item_id')))->forceDelete();
+            ItemPhoto::query()->whereNotIn('id', $pending->where('resource', SyncedKind::ItemPhotos->value)->pluck('record_id'))->delete();
+            Recipe::query()->whereNotIn('id', $pending->where('resource', SyncedKind::Recipes->value)->pluck('record_id'))->delete();
+            ChecklistItem::query()->whereNotIn('id', $pending->where('resource', SyncedKind::ChecklistItems->value)->pluck('record_id'))->delete();
+            Checklist::query()->whereNotIn('id', $pending->where('resource', SyncedKind::Checklists->value)->pluck('record_id')
+                ->merge($pending->where('resource', SyncedKind::ChecklistItems->value)->pluck('payload.checklist_id')))->delete();
+            RoutineStep::query()->whereNotIn('id', $pending->where('resource', SyncedKind::RoutineSteps->value)->pluck('record_id'))->delete();
+            Routine::query()->whereNotIn('id', $pending->where('resource', SyncedKind::Routines->value)->pluck('record_id')
+                ->merge($pending->where('resource', SyncedKind::RoutineSteps->value)->pluck('payload.routine_id')))->delete();
             Team::query()->whereNotIn('id', $pending->pluck('team_id'))->delete();
             DB::table('calendar_snapshots')->delete();
             DB::table('sunny_sync_states')->delete();

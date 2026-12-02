@@ -5,6 +5,7 @@ use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\ItemPhoto;
 use App\Models\PendingWrite;
@@ -60,18 +61,18 @@ function fakeSunnyPhotoServer(int $itemId, array &$sent): void
 }
 
 it('keeps the photos Sunny sends with each item, in order', function (): void {
-    app(SunnyStore::class)->saveRecord('items', sunnyItemWithPhotos(3, [sunnyPhoto(502, 3, 1), sunnyPhoto(501, 3, 0)]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(502, 3, 1), sunnyPhoto(501, 3, 0)]));
 
     expect(Item::find(3)->photos->pluck('id')->all())->toBe([501, 502])
         ->and(ItemPhoto::find(501)->url)->toBe('https://sunny.example/photos/501.jpg');
 
-    app(SunnyStore::class)->saveRecord('items', sunnyItemWithPhotos(3, [sunnyPhoto(502, 3, 0)]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(502, 3, 0)]));
 
     expect(Item::find(3)->photos->pluck('id')->all())->toBe([502]);
 });
 
 it('forgets photos whose item is gone after a download', function (): void {
-    app(SunnyStore::class)->saveRecord('items', sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0)]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0)]));
 
     $data = json_decode(file_get_contents(__DIR__.'/../Fixtures/sunny.json'), true, flags: JSON_THROW_ON_ERROR);
     foreach (['recipes', 'items', 'checklists', 'routines'] as $type) {
@@ -84,7 +85,7 @@ it('forgets photos whose item is gone after a download', function (): void {
 });
 
 it('shows every photo on the item screen and switches between them', function (): void {
-    app(SunnyStore::class)->saveRecord('items', sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0), sunnyPhoto(502, 3, 1)]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0), sunnyPhoto(502, 3, 1)]));
 
     Native::visit('/inventory/3')
         ->assertElement('image', fn (array $node): bool => ($node['ref'] ?? null) === 'item-photo'
@@ -145,7 +146,7 @@ it('creates an item with its photos and uploads them once Sunny has the item', f
 });
 
 it('removes, adds and reorders photos on an existing item', function (): void {
-    app(SunnyStore::class)->saveRecord('items', sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0), sunnyPhoto(502, 3, 1), sunnyPhoto(503, 3, 2)]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0), sunnyPhoto(502, 3, 1), sunnyPhoto(503, 3, 2)]));
     $file = UploadedFile::fake()->image('label.jpg');
     $new = $file->getPathname();
     Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 500), DeleteRecordRequest::class => MockResponse::make([], 500)]);
@@ -176,7 +177,7 @@ it('removes, adds and reorders photos on an existing item', function (): void {
 });
 
 it('only sends a new order when it changed', function (): void {
-    app(SunnyStore::class)->saveRecord('items', sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0), sunnyPhoto(502, 3, 1)]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0), sunnyPhoto(502, 3, 1)]));
     Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 500), DeleteRecordRequest::class => MockResponse::make([], 500)]);
 
     Native::visit('/inventory/3/edit')
@@ -190,7 +191,7 @@ it('only sends a new order when it changed', function (): void {
 });
 
 it('holds back a new order until the photos in it are uploaded, and drops ones Sunny refused', function (): void {
-    app(SunnyStore::class)->saveRecord('items', sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0)]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0)]));
     $outbox = app(SunnyOutbox::class);
     $file = UploadedFile::fake()->image('huge.jpg');
     $refused = $outbox->queue('item_photos', 1, ['item_id' => 3], null, $file->getPathname());
@@ -215,7 +216,7 @@ it('holds back a new order until the photos in it are uploaded, and drops ones S
 });
 
 it('forgets queued photos when their item is deleted, keeping the synced ones for Recently deleted', function (): void {
-    app(SunnyStore::class)->saveRecord('items', sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0)]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0)]));
     $outbox = app(SunnyOutbox::class);
     $file = UploadedFile::fake()->image('front.jpg');
     $outbox->queue('item_photos', 1, ['item_id' => 3], null, $file->getPathname());

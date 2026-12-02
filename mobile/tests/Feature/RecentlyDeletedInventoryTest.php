@@ -11,6 +11,7 @@ use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySync;
 use App\Http\Integrations\Sunny\SunnyThumbnails;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\ItemPhoto;
 use App\Models\Team;
@@ -38,12 +39,12 @@ function deletedSunnyItem(int $id, string $name, string $type, ?int $parentId, s
 function seedDeletedSunnyItems(): void
 {
     $store = app(SunnyStore::class);
-    $store->saveRecord('items', deletedSunnyItem(20, 'Old lamp', 'item', 6, '2026-11-17T09:00:00Z', [
+    $store->saveRecord(SyncedKind::Items, deletedSunnyItem(20, 'Old lamp', 'item', 6, '2026-11-17T09:00:00Z', [
         'photo_url' => 'https://sunny.example/photos/701.jpg',
         'photos' => [['id' => 701, 'item_id' => 20, 'position' => 0, 'url' => 'https://sunny.example/photos/701.jpg', 'thumb_url' => null, 'created_at' => '2026-11-01T10:00:00Z', 'updated_at' => '2026-11-01T10:00:00Z']],
     ]));
-    $store->saveRecord('items', deletedSunnyItem(21, 'Toy bin', 'bin', 11, '2026-11-16T18:00:00Z'));
-    $store->saveRecord('items', deletedSunnyItem(22, 'Bike pump', 'item', 6, '2026-11-12T12:00:00Z'));
+    $store->saveRecord(SyncedKind::Items, deletedSunnyItem(21, 'Toy bin', 'bin', 11, '2026-11-16T18:00:00Z'));
+    $store->saveRecord(SyncedKind::Items, deletedSunnyItem(22, 'Bike pump', 'item', 6, '2026-11-12T12:00:00Z'));
 }
 
 function sunnySnapshotWith(array $items): array
@@ -101,8 +102,8 @@ it('shows the way into Recently deleted only while something is deleted', functi
 
 it('lists deleted things newest first with where they were and when', function () {
     seedDeletedSunnyItems();
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(23, 'Attic', 'location', null, '2025-10-01T12:00:00Z'));
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(24, 'Sled', 'item', null, '2026-11-12T12:00:00Z'));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(23, 'Attic', 'location', null, '2025-10-01T12:00:00Z'));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(24, 'Sled', 'item', null, '2026-11-12T12:00:00Z'));
 
     $screen = Native::visit('/inventory/deleted')
         ->assertSee('Nothing here goes away on its own.')
@@ -157,7 +158,7 @@ it('counts days in the team’s time zone', function () {
 it('shows only the active team’s deleted things', function () {
     seedDeletedSunnyItems();
     Team::create(['id' => 2, 'server' => SunnyStore::server(), 'name' => 'Work', 'slug' => 'work']);
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(30, 'Office chair', 'item', null, '2026-11-17T09:00:00Z', ['team_id' => 2]));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(30, 'Office chair', 'item', null, '2026-11-17T09:00:00Z', ['team_id' => 2]));
 
     Native::visit('/inventory/deleted')->assertDontSee('Office chair');
     Native::visit('/inventory')->assertSet('deletedCount', 3);
@@ -215,8 +216,8 @@ it('restores while Sunny can’t be reached and sends it later', function () {
 
 it('brings a thing back to the top level when its place is still deleted, like Sunny does', function () {
     seedDeletedSunnyItems();
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(25, 'Lego', 'item', 21, '2026-11-16T17:00:00Z'));
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(26, 'Shed', 'location', 21, '2026-11-16T17:00:00Z'));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(25, 'Lego', 'item', 21, '2026-11-16T17:00:00Z'));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(26, 'Shed', 'location', 21, '2026-11-16T17:00:00Z'));
 
     Native::visit('/inventory/deleted')
         ->assertSee('Was in Toy bin')
@@ -308,7 +309,7 @@ it('deletes forever once confirmed, with its photos', function () {
     File::put($thumb, 'thumb');
     touch($thumb, now()->subMinutes(2)->getTimestamp());
     ItemPhoto::find(701)->update(['thumb_url' => 'https://sunny.example/thumbs/701.jpg', 'thumb_path' => $thumb]);
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(25, 'Lamp shade', 'item', 20, '2026-11-17T08:00:00Z'));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(25, 'Lamp shade', 'item', 20, '2026-11-17T08:00:00Z'));
 
     Native::visit('/inventory/deleted')
         ->tap('deleted-forever-20')
@@ -384,7 +385,7 @@ it('deletes on Sunny first when the thing was deleted forever before its deletio
 });
 
 it('keeps a thing deleted on the phone in Recently deleted with its photos', function () {
-    app(SunnyStore::class)->saveRecord('items', [...Item::find(7)->toArray(), 'photos' => [
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, [...Item::find(7)->toArray(), 'photos' => [
         ['id' => 702, 'item_id' => 7, 'position' => 0, 'url' => 'https://sunny.example/photos/702.jpg', 'thumb_url' => null, 'created_at' => '2026-11-01T10:00:00Z', 'updated_at' => '2026-11-01T10:00:00Z'],
     ]]);
 
@@ -434,9 +435,9 @@ it('puts a thing back in Recently deleted when Sunny deletes it and takes it out
 
 it('leaves deleted things out of everything but Recently deleted', function () {
     seedDeletedSunnyItems();
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(25, 'Lamp shade', 'item', 6, '2026-11-17T08:00:00Z', ['updated_at' => '2026-11-17T14:59:00Z']));
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(26, 'Attic', 'location', null, '2026-11-17T08:00:00Z', ['updated_at' => '2026-11-17T14:59:00Z']));
-    app(SunnyStore::class)->saveRecord('items', deletedSunnyItem(27, 'Loose lamp', 'item', null, '2026-11-17T08:00:00Z', ['updated_at' => '2026-11-17T14:59:00Z']));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(25, 'Lamp shade', 'item', 6, '2026-11-17T08:00:00Z', ['updated_at' => '2026-11-17T14:59:00Z']));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(26, 'Attic', 'location', null, '2026-11-17T08:00:00Z', ['updated_at' => '2026-11-17T14:59:00Z']));
+    app(SunnyStore::class)->saveRecord(SyncedKind::Items, deletedSunnyItem(27, 'Loose lamp', 'item', null, '2026-11-17T08:00:00Z', ['updated_at' => '2026-11-17T14:59:00Z']));
 
     expect(array_column(Inventory::all(), 'id'))->not->toContain(20, 21, 22, 25, 26, 27)
         ->and(Inventory::find(20))->toBeNull()
