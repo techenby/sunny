@@ -5,6 +5,7 @@ namespace App\NativeComponents;
 use App\Concerns\ChecksSunnySync;
 use App\Concerns\ManagesRoutineForm;
 use App\Layouts\HidesTabBar;
+use App\Models\Routine;
 use Illuminate\View\View;
 
 class CreateRoutine extends Component implements HidesTabBar
@@ -26,7 +27,7 @@ class CreateRoutine extends Component implements HidesTabBar
             return;
         }
 
-        $this->saveRecord('routines', [...$this->routinePayload(), ...$this->ownerPayload(creating: true)]);
+        $this->saveRecord(Routine::class, [...$this->routinePayload(), ...$this->ownerPayload(creating: true)]);
     }
 
     public function render(): View

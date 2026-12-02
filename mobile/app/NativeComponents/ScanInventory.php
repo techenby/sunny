@@ -6,12 +6,14 @@ use App\Concerns\ChecksSunnySync;
 use App\Concerns\ChoosesInventoryParent;
 use App\Concerns\SavesSunnyRecord;
 use App\Enums\ItemType;
-use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\Changes;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Icons\Android;
 use App\Icons\Ios;
+use App\Models\Item;
 use App\Models\ScanDraft;
 use App\Support\NameSuggestions;
 use Illuminate\Support\Arr;
@@ -33,7 +35,6 @@ use Sunny\ItemScanner\Events\ItemIdentified;
 use Sunny\ItemScanner\Events\ItemRepeated;
 use Sunny\ItemScanner\Events\PhotoCaptured;
 use Sunny\ItemScanner\Facades\ItemScanner;
-use Throwable;
 
 /**
  * Photograph items one at a time, then add them all to Sunny in one go. When
@@ -320,29 +321,30 @@ class ScanInventory extends Component
         $this->saving = true;
 
         try {
-            foreach (array_reverse($this->candidates, preserve_keys: true) as $index => $candidate) {
-                try {
-                    app(SunnyOutbox::class)->queue(
-                        'items',
-                        $this->teamId,
+            app(LocalChanges::class)->make(function (): void {
+                foreach (array_reverse($this->candidates, preserve_keys: true) as $index => $candidate) {
+                    $added = app(LocalChanges::class)->make(fn (Changes $changes): int => $changes->save(
+                        Item::class,
                         $this->candidatePayload($candidate),
-                        photoPath: is_file($candidate['photoPath']) ? $candidate['photoPath'] : null,
-                    );
-                } catch (Throwable $exception) {
-                    $this->candidates[$index]['error'] = $this->saveFailureMessage($exception);
-                    $this->error = 'Some things weren’t added. Fix the one marked below and try again.';
+                        teamId: $this->teamId,
+                        photo: is_file($candidate['photoPath']) ? $candidate['photoPath'] : null,
+                    ));
 
-                    break;
+                    if (! $added->ok) {
+                        $this->candidates[$index]['error'] = $added->message ?? 'Unable to save on this phone. Try again.';
+                        $this->error = 'Some things weren’t added. Fix the one marked below and try again.';
+
+                        break;
+                    }
+
+                    ScanDraft::forgetPhoto($candidate['photoPath']);
+                    unset($this->candidates[$index]);
                 }
-
-                ScanDraft::forgetPhoto($candidate['photoPath']);
-                unset($this->candidates[$index]);
-            }
+            });
         } finally {
             $this->candidates = array_values($this->candidates);
             $this->saving = false;
             $this->persistDraft();
-            app(SunnySyncCoordinator::class)->dispatch();
         }
 
         if ($this->error !== '') {

@@ -5,16 +5,16 @@ namespace App\NativeComponents;
 use App\Casts\RecipeLines;
 use App\Concerns\ChecksSunnySync;
 use App\Concerns\CopiesRecipeToTeam;
+use App\Concerns\MakesLocalChanges;
 use App\Concerns\SharesRecipe;
 use App\Concerns\ShowsQueuedChange;
-use App\Http\Integrations\Sunny\SunnyOutbox;
-use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\Changes;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Icons\Android;
 use App\Icons\Ios;
+use App\Models\Recipe;
 use App\Ui\Menu;
 use Illuminate\Support\Arr;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Attributes\On;
@@ -28,6 +28,7 @@ class RecipeDetail extends Component
 {
     use ChecksSunnySync;
     use CopiesRecipeToTeam;
+    use MakesLocalChanges;
     use SharesRecipe;
     use ShowsQueuedChange;
 
@@ -206,16 +207,9 @@ class RecipeDetail extends Component
             return;
         }
 
-        try {
-            app(SunnyOutbox::class)->delete('recipes', $this->recipe['team_id'], $this->recipe['id']);
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to delete on this phone. Try again.';
-
-            return;
+        if ($this->change(fn (Changes $changes) => $changes->delete(Recipe::class, $this->recipe['id']), 'Unable to delete on this phone. Try again.')->ok) {
+            $this->back();
         }
-
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->back();
     }
 
     public function canCook(): bool
@@ -257,24 +251,18 @@ class RecipeDetail extends Component
             return;
         }
 
-        try {
-            $id = app(SunnyOutbox::class)->queue('recipes', $recipe['team_id'], [
-                ...Arr::only($recipe, ['source', 'servings', 'prep_time', 'cook_time', 'total_time', 'description', 'notes', 'nutrition']),
-                'parent_id' => $recipe['id'],
-                'name' => $recipe['name'].' (Remix)',
-                'tags' => $recipe['tags'] ?? [],
-                'ingredients' => RecipeLines::toText($recipe['ingredients']) ?: null,
-                'instructions' => RecipeLines::toText($recipe['instructions']) ?: null,
-            ]);
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to save on this phone. Try again.';
+        $remix = $this->change(fn (Changes $changes): int => $changes->save(Recipe::class, [
+            ...Arr::only($recipe, ['source', 'servings', 'prep_time', 'cook_time', 'total_time', 'description', 'notes', 'nutrition']),
+            'parent_id' => $recipe['id'],
+            'name' => $recipe['name'].' (Remix)',
+            'tags' => $recipe['tags'] ?? [],
+            'ingredients' => RecipeLines::toText($recipe['ingredients']) ?: null,
+            'instructions' => RecipeLines::toText($recipe['instructions']) ?: null,
+        ], teamId: $recipe['team_id']));
 
-            return;
+        if ($remix->ok) {
+            $this->navigate('/recipes/'.$remix->value.'/edit', ['remixed' => true]);
         }
-
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->error = '';
-        $this->navigate('/recipes/'.$id.'/edit', ['remixed' => true]);
     }
 
     protected function queuedResource(): string
