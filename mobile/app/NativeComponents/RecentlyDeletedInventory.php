@@ -3,9 +3,9 @@
 namespace App\NativeComponents;
 
 use App\Concerns\ChecksSunnySync;
+use App\Concerns\MakesLocalChanges;
 use App\Enums\ItemType;
-use App\Http\Integrations\Sunny\SunnyOutbox;
-use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\Changes;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Icons\Android;
 use App\Icons\Ios;
@@ -15,7 +15,6 @@ use App\Support\Toast;
 use App\Support\ToastAction;
 use App\Ui\Menu;
 use Carbon\CarbonImmutable;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Attributes\On;
@@ -26,6 +25,7 @@ use Native\Mobile\Facades\Dialog;
 class RecentlyDeletedInventory extends Component
 {
     use ChecksSunnySync;
+    use MakesLocalChanges;
 
     public string $error = '';
 
@@ -68,21 +68,14 @@ class RecentlyDeletedInventory extends Component
 
     public function restore(int $id): void
     {
-        $teamId = app(SunnyTeam::class)->current()?->id;
+        $restored = $this->change(fn (Changes $changes): Item => $changes->restore($id), 'Unable to restore on this phone. Try again.');
 
-        try {
-            $item = app(SunnyOutbox::class)->restore((int) $teamId, $id);
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to restore on this phone. Try again.';
-
+        if (! $restored->ok) {
             return;
         }
 
-        app(SunnySyncCoordinator::class)->dispatch();
+        $item = $restored->value;
         $parent = $item->parent_id === null ? null : Inventory::find($item->parent_id);
-
-        $this->error = '';
-        $this->refreshLocalSyncedData();
 
         $place = match (true) {
             $parent !== null => $parent['name'],
@@ -133,19 +126,7 @@ class RecentlyDeletedInventory extends Component
 
     public function deleteForever(int $id): void
     {
-        $teamId = app(SunnyTeam::class)->current()?->id;
-
-        try {
-            app(SunnyOutbox::class)->forceDelete((int) $teamId, $id);
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to delete on this phone. Try again.';
-
-            return;
-        }
-
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->error = '';
-        $this->refreshLocalSyncedData();
+        $this->change(fn (Changes $changes) => $changes->deleteForever($id), 'Unable to delete on this phone. Try again.');
     }
 
     #[On('sunny-sync-complete')]
