@@ -2,17 +2,17 @@
 
 namespace App\NativeComponents;
 
-use App\Concerns\CallsSunnyOnline;
+use App\Concerns\CallsTheServer;
 use App\Concerns\NeedsConnection;
 use App\Http\Integrations\Sunny\SunnyTeams;
 use App\Layouts\HidesTabBar;
+use App\Support\ServerOutcome;
 use App\Support\Toast;
 use Illuminate\View\View;
-use Saloon\Http\Response;
 
 class CreateTeam extends Component implements HidesTabBar
 {
-    use CallsSunnyOnline;
+    use CallsTheServer;
     use NeedsConnection;
 
     public string $name = '';
@@ -40,24 +40,18 @@ class CreateTeam extends Component implements HidesTabBar
 
         $this->creating = true;
 
-        $created = $this->callSunny(
-            fn () => app(SunnyTeams::class)->create($name),
-            function (string $problem, ?Response $response): void {
-                if ($problem === 'offline') {
-                    $this->offline = true;
-                } elseif (($message = self::firstError($response, 'name')) !== null) {
-                    $this->nameError = $message;
-                } else {
-                    $this->error = self::failureMessage($problem, $response, 'The server couldn’t create the team right now.');
-                }
-            },
-        );
-
+        $result = $this->callServer(fn () => app(SunnyTeams::class)->create($name));
         $this->creating = false;
 
-        if ($created) {
+        if ($result->ok()) {
             Toast::success('Created '.$name);
             $this->replace('/preferences/team');
+        } elseif ($result->is(ServerOutcome::Offline)) {
+            $this->offline = true;
+        } elseif (($message = $result->firstError('name')) !== null) {
+            $this->nameError = $message;
+        } elseif (! $result->is(ServerOutcome::Redirected)) {
+            $this->error = $result->message('The server couldn’t create the team right now.');
         }
     }
 

@@ -2,7 +2,7 @@
 
 namespace App\NativeComponents;
 
-use App\Concerns\CallsSunnyOnline;
+use App\Concerns\CallsTheServer;
 use App\Enums\TeamRole;
 use App\Http\Integrations\Sunny\SunnyConnector;
 use App\Http\Integrations\Sunny\SunnyStore;
@@ -12,6 +12,8 @@ use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Models\Team;
 use App\Support\InvitationExpiry;
 use App\Support\Offline;
+use App\Support\ServerOutcome;
+use App\Support\ServerResult;
 use App\Support\Toast;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
@@ -22,14 +24,12 @@ use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Facades\Browser;
 use Native\Mobile\Facades\Device;
 use Native\Mobile\Facades\Dialog;
-use Native\Mobile\Facades\Network;
 use Native\Mobile\Facades\System;
 use RuntimeException;
-use Saloon\Http\Response;
 
 class TeamSettings extends Component
 {
-    use CallsSunnyOnline;
+    use CallsTheServer;
 
     public const array WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -56,7 +56,7 @@ class TeamSettings extends Component
     public function mount(): void
     {
         $this->teamId = app(SunnyTeam::class)->current()?->id;
-        $this->offline = Network::status()?->connected === false;
+        $this->offline = Offline::now();
         $this->refreshInvitations();
     }
 
@@ -186,7 +186,7 @@ class TeamSettings extends Component
 
     public function retry(): void
     {
-        $this->offline = Network::status()?->connected === false;
+        $this->offline = Offline::now();
 
         if ($this->offline) {
             Toast::error(Offline::message());
@@ -300,9 +300,9 @@ class TeamSettings extends Component
             return;
         }
 
-        $this->callSunny(
-            fn () => app(SunnyTeams::class)->changeRole($this->team(), $member['id'], $role),
-            fn (string $problem, ?Response $response) => $this->failed($problem, $response, 'The server couldn’t change '.self::firstName($member['name']).'’s role right now.'),
+        $this->explainFailure(
+            $this->callServer(fn () => app(SunnyTeams::class)->changeRole($this->team(), $member['id'], $role)),
+            'The server couldn’t change '.self::firstName($member['name']).'’s role right now.',
         );
     }
 
@@ -346,12 +346,10 @@ class TeamSettings extends Component
             return;
         }
 
-        $removed = $this->callSunny(
-            fn () => app(SunnyTeams::class)->removeMember($this->team(), $member['id']),
-            fn (string $problem, ?Response $response) => $this->failed($problem, $response, 'The server couldn’t remove '.self::firstName($member['name']).' right now.'),
-        );
+        $result = $this->callServer(fn () => app(SunnyTeams::class)->removeMember($this->team(), $member['id']));
+        $this->explainFailure($result, 'The server couldn’t remove '.self::firstName($member['name']).' right now.');
 
-        if ($removed) {
+        if ($result->ok()) {
             Toast::success('Removed '.$member['name']);
         }
     }
@@ -364,12 +362,10 @@ class TeamSettings extends Component
             return;
         }
 
-        $left = $this->callSunny(
-            fn () => app(SunnyTeams::class)->leave($team),
-            fn (string $problem, ?Response $response) => $this->failed($problem, $response, 'The server couldn’t take you out of '.$team->name.' right now.'),
-        );
+        $result = $this->callServer(fn () => app(SunnyTeams::class)->leave($team));
+        $this->explainFailure($result, 'The server couldn’t take you out of '.$team->name.' right now.');
 
-        if ($left) {
+        if ($result->ok()) {
             Toast::success('You left '.$team->name);
             $this->back();
         }
@@ -441,31 +437,26 @@ class TeamSettings extends Component
             return false;
         }
 
-        return $this->callSunny(
-            fn () => app(SunnyTeams::class)->update($team, $attributes),
-            function (string $problem, ?Response $response) use ($attributes): void {
-                if (isset($attributes['name']) && ($message = self::firstError($response, 'name')) !== null) {
-                    $this->renameError = $message;
+        $result = $this->callServer(fn () => app(SunnyTeams::class)->update($team, $attributes));
 
-                    return;
-                }
-
-                $this->showRename = false;
-                $this->failed($problem, $response, 'The server couldn’t save the change right now.');
-            },
-        );
-    }
-
-    private function failed(string $problem, ?Response $response, string $fallback): void
-    {
-        if ($problem === 'offline') {
-            $this->offline = true;
-            $this->closeMember();
-
-            return;
+        if (isset($attributes['name']) && ($message = $result->firstError('name')) !== null) {
+            $this->renameError = $message;
+        } elseif (! $result->ok() && ! $result->is(ServerOutcome::Redirected)) {
+            $this->showRename = false;
+            $this->explainFailure($result, 'The server couldn’t save the change right now.');
         }
 
-        Toast::error(self::failureMessage($problem, $response, $fallback));
+        return $result->ok();
+    }
+
+    private function explainFailure(ServerResult $result, string $fallback): void
+    {
+        if ($result->is(ServerOutcome::Offline)) {
+            $this->offline = true;
+            $this->closeMember();
+        } elseif (! $result->ok() && ! $result->is(ServerOutcome::Redirected)) {
+            Toast::error($result->message($fallback));
+        }
     }
 
     private function refreshInvitations(): void

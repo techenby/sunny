@@ -3,7 +3,7 @@
 namespace App\NativeComponents;
 
 use App\Actions\DestroySession;
-use App\Concerns\CallsSunnyOnline;
+use App\Concerns\CallsTheServer;
 use App\Concerns\NeedsConnection;
 use App\Http\Integrations\Sunny\SunnyAccount;
 use App\Http\Integrations\Sunny\SunnyAuth;
@@ -11,6 +11,8 @@ use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Support\Offline;
+use App\Support\ServerOutcome;
+use App\Support\ServerResult;
 use App\Support\Toast;
 use Illuminate\View\View;
 use Native\Mobile\AsyncTask;
@@ -23,11 +25,10 @@ use RuntimeException;
 use Saloon\Exceptions\Request\FatalRequestException;
 use Saloon\Exceptions\Request\RequestException;
 use Saloon\Exceptions\Request\Statuses\UnauthorizedException;
-use Saloon\Http\Response;
 
 class VerifyEmail extends Component
 {
-    use CallsSunnyOnline;
+    use CallsTheServer;
     use NeedsConnection;
 
     public string $email = '';
@@ -73,26 +74,15 @@ class VerifyEmail extends Component
         $this->problem = null;
         $this->sending = true;
 
-        $sent = null;
-        $this->callSunny(
-            function () use (&$sent): void {
-                $sent = app(SunnyAccount::class)->sendVerificationEmail();
-            },
-            function (string $problem, ?Response $response): void {
-                $this->problem = match (true) {
-                    $problem !== 'failed' => $problem,
-                    $response?->status() === 429 => 'throttled',
-                    default => 'send-failed',
-                };
-            },
-        );
-
+        $result = $this->callServer(fn () => app(SunnyAccount::class)->sendVerificationEmail());
         $this->sending = false;
 
-        if ($sent === false) {
+        if ($result->value === false) {
             $this->continueToSunny();
-        } elseif ($sent === true) {
+        } elseif ($result->value === true) {
             $this->sent = true;
+        } else {
+            $this->problem = self::problemFor($result, 'send-failed');
         }
     }
 
@@ -105,21 +95,16 @@ class VerifyEmail extends Component
         $this->problem = null;
         $this->checking = true;
 
-        $profile = null;
-        $checked = $this->callSunny(
-            function () use (&$profile): void {
-                $profile = app(SunnyAccount::class)->refresh();
-            },
-            function (string $problem): void {
-                $this->problem = $problem === 'failed' ? 'check-failed' : $problem;
-            },
-        );
-
+        $result = $this->callServer(fn () => app(SunnyAccount::class)->refresh());
         $this->checking = false;
 
-        if (! $checked) {
+        if (! $result->ok()) {
+            $this->problem = self::problemFor($result, 'check-failed', throttled: 'check-failed');
+
             return;
         }
+
+        $profile = $result->value;
 
         if ($profile !== null && $profile['verified']) {
             $this->continueToSunny();
@@ -175,33 +160,22 @@ class VerifyEmail extends Component
 
         $this->savingEmail = true;
 
-        $profile = null;
-        $saved = $this->callSunny(
-            function () use (&$profile): void {
-                $profile = app(SunnyAccount::class)->update(app(SunnyStore::class)->profile()['name'] ?? '', $this->newEmail);
-            },
-            function (string $problem, ?Response $response): void {
-                if (($message = self::firstError($response, 'email')) !== null) {
-                    $this->newEmailError = $message;
-
-                    return;
-                }
-
-                $this->changeProblem = match (true) {
-                    $problem !== 'failed' => $problem,
-                    $response?->status() === 429 => 'throttled',
-                    default => 'failed',
-                };
-            },
-        );
-
+        $result = $this->callServer(fn () => app(SunnyAccount::class)->update(app(SunnyStore::class)->profile()['name'] ?? '', $this->newEmail));
         $this->savingEmail = false;
 
-        if (! $saved) {
+        if (($message = $result->firstError('email')) !== null) {
+            $this->newEmailError = $message;
+
             return;
         }
 
-        $this->email = $profile['email'] ?? $this->newEmail;
+        if (! $result->ok()) {
+            $this->changeProblem = self::problemFor($result, 'failed');
+
+            return;
+        }
+
+        $this->email = $result->value['email'] ?? $this->newEmail;
         $this->sent = true;
         $this->problem = null;
         $this->changing = false;
@@ -272,6 +246,17 @@ class VerifyEmail extends Component
     {
         rescue(fn () => app(DestroySession::class)->handle(), report: false);
         $this->replaceStack('/');
+    }
+
+    private static function problemFor(ServerResult $result, string $failed, string $throttled = 'throttled'): ?string
+    {
+        return match (true) {
+            $result->is(ServerOutcome::Redirected) => null,
+            $result->is(ServerOutcome::Offline) => 'offline',
+            $result->is(ServerOutcome::Locked) => 'locked',
+            $result->status() === 429 => $throttled,
+            default => $failed,
+        };
     }
 
     private function continueToSunny(): void

@@ -7,13 +7,14 @@ use App\Models\Invitation;
 use App\NativeComponents\Preferences;
 use App\Support\InvitationExpiry;
 use App\Support\Offline;
+use App\Support\ServerOutcome;
+use App\Support\ServerResult;
 use App\Support\Toast;
 use Native\Mobile\Attributes\Computed;
-use Saloon\Http\Response;
 
 trait AnswersInvitations
 {
-    use CallsSunnyOnline;
+    use CallsTheServer;
 
     /**
      * @return list<array{code: string, team: string, inviter: string|null, initials: string, expires: string, sent: string|null}>
@@ -41,14 +42,11 @@ trait AnswersInvitations
             return;
         }
 
-        $joined = $this->callSunny(
-            fn () => app(SunnyTeams::class)->accept($invitation),
-            fn (string $problem, ?Response $response) => $this->invitationFailed($invitation, $problem, $response),
-        );
+        $result = $this->callServer(fn () => app(SunnyTeams::class)->accept($invitation));
 
-        if ($joined) {
-            Toast::success('You joined '.$invitation->team_name);
-        }
+        $result->ok()
+            ? Toast::success('You joined '.$invitation->team_name)
+            : $this->invitationFailed($invitation, $result);
 
         $this->invitationsChanged();
     }
@@ -61,14 +59,11 @@ trait AnswersInvitations
             return;
         }
 
-        $declined = $this->callSunny(
-            fn () => app(SunnyTeams::class)->decline($invitation),
-            fn (string $problem, ?Response $response) => $this->invitationFailed($invitation, $problem, $response),
-        );
+        $result = $this->callServer(fn () => app(SunnyTeams::class)->decline($invitation));
 
-        if ($declined) {
-            Toast::success('Declined the invitation to '.$invitation->team_name);
-        }
+        $result->ok()
+            ? Toast::success('Declined the invitation to '.$invitation->team_name)
+            : $this->invitationFailed($invitation, $result);
 
         $this->invitationsChanged();
     }
@@ -78,15 +73,15 @@ trait AnswersInvitations
         unset($this->invitations);
     }
 
-    private function invitationFailed(Invitation $invitation, string $problem, ?Response $response): void
+    private function invitationFailed(Invitation $invitation, ServerResult $result): void
     {
-        if (in_array($response?->status(), [404, 422], true)) {
+        if (in_array($result->status(), [404, 422], true)) {
             $invitation->delete();
-            Toast::error(self::firstError($response) ?? 'That invitation isn’t there anymore.');
-
-            return;
+            Toast::error($result->firstError() ?? 'That invitation isn’t there anymore.');
+        } elseif ($result->is(ServerOutcome::Offline)) {
+            Toast::error(Offline::message());
+        } elseif (! $result->is(ServerOutcome::Redirected)) {
+            Toast::error($result->message('The server couldn’t answer the invitation right now. Please try again.'));
         }
-
-        Toast::error($problem === 'offline' ? Offline::message() : self::failureMessage($problem, $response, 'The server couldn’t answer the invitation right now. Please try again.'));
     }
 }

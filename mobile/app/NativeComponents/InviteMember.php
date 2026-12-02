@@ -2,7 +2,7 @@
 
 namespace App\NativeComponents;
 
-use App\Concerns\CallsSunnyOnline;
+use App\Concerns\CallsTheServer;
 use App\Concerns\NeedsConnection;
 use App\Enums\TeamRole;
 use App\Http\Integrations\Sunny\SunnyStore;
@@ -13,6 +13,7 @@ use App\Layouts\HidesTabBar;
 use App\Models\Team;
 use App\Support\InvitationExpiry;
 use App\Support\Offline;
+use App\Support\ServerOutcome;
 use App\Support\Toast;
 use Illuminate\View\View;
 use Native\Mobile\AsyncTask;
@@ -21,11 +22,10 @@ use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Facades\Device;
 use Native\Mobile\Facades\Dialog;
 use RuntimeException;
-use Saloon\Http\Response;
 
 class InviteMember extends Component implements HidesTabBar
 {
-    use CallsSunnyOnline;
+    use CallsTheServer;
     use NeedsConnection;
 
     public ?int $teamId = null;
@@ -126,30 +126,19 @@ class InviteMember extends Component implements HidesTabBar
         $role = TeamRole::tryFrom($this->role) ?? TeamRole::Member;
         $this->offline = false;
 
-        $sent = $this->callSunny(
-            fn () => app(SunnyTeams::class)->invite($team, $email, $role),
-            function (string $problem, ?Response $response) use ($email): void {
-                if ($problem === 'offline') {
-                    $this->offline = true;
+        $result = $this->callServer(fn () => app(SunnyTeams::class)->invite($team, $email, $role));
 
-                    return;
-                }
-
-                if (($message = self::firstError($response, 'email')) !== null) {
-                    $this->emailError = $message;
-                    $this->highlightedEmail = $email;
-
-                    return;
-                }
-
-                $this->error = self::failureMessage($problem, $response, 'The server couldn’t send the invitation right now.');
-            },
-        );
-
-        if ($sent) {
+        if ($result->ok()) {
             $this->sent = ['email' => $email, 'role' => $role->value];
             $this->email = '';
             $this->role = TeamRole::Member->value;
+        } elseif ($result->is(ServerOutcome::Offline)) {
+            $this->offline = true;
+        } elseif (($message = $result->firstError('email')) !== null) {
+            $this->emailError = $message;
+            $this->highlightedEmail = $email;
+        } elseif (! $result->is(ServerOutcome::Redirected)) {
+            $this->error = $result->message('The server couldn’t send the invitation right now.');
         }
     }
 
@@ -188,31 +177,20 @@ class InviteMember extends Component implements HidesTabBar
             return;
         }
 
-        $cancelled = $this->callSunny(
-            fn () => app(SunnyTeams::class)->cancelInvitation($team, $code),
-            function (string $problem, ?Response $response) use ($team, $code): void {
-                if ($problem === 'offline') {
-                    Toast::error(Offline::message());
+        $result = $this->callServer(fn () => app(SunnyTeams::class)->cancelInvitation($team, $code));
 
-                    return;
-                }
-
-                if ($response?->status() === 404) {
-                    app(SunnyTeams::class)->forgetTeamInvitation($team, $code);
-
-                    return;
-                }
-
-                Toast::error(self::failureMessage($problem, $response, 'The server couldn’t cancel the invitation right now.'));
-            },
-        );
-
-        if ($cancelled) {
+        if ($result->ok()) {
             if ($this->sent !== null && $this->sent['email'] === $invitation['email']) {
                 $this->sent = null;
             }
 
             Toast::success('Cancelled the invitation to '.$invitation['email']);
+        } elseif ($result->is(ServerOutcome::Offline)) {
+            Toast::error(Offline::message());
+        } elseif ($result->status() === 404) {
+            app(SunnyTeams::class)->forgetTeamInvitation($team, $code);
+        } elseif (! $result->is(ServerOutcome::Redirected)) {
+            Toast::error($result->message('The server couldn’t cancel the invitation right now.'));
         }
     }
 
