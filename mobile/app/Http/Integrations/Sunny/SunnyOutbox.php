@@ -143,12 +143,11 @@ class SunnyOutbox
         });
     }
 
-    public function restore(?int $teamId, int $id): Item
+    public function restore(int $teamId, int $id): Item
     {
         $item = $this->deletedItem($teamId, $id);
 
-        return DB::transaction(function () use ($item): Item {
-            $teamId = $item->team_id;
+        return DB::transaction(function () use ($item, $teamId): Item {
             if ($item->parent_id !== null && ! Item::forCurrentServer()->where('team_id', $teamId)->whereKey($item->parent_id)->exists()) {
                 $item->parent_id = null;
             }
@@ -172,13 +171,13 @@ class SunnyOutbox
         });
     }
 
-    public function forceDelete(?int $teamId, int $id): void
+    public function forceDelete(int $teamId, int $id): void
     {
         $item = $this->deletedItem($teamId, $id);
 
-        DB::transaction(function () use ($item): void {
+        DB::transaction(function () use ($item, $teamId): void {
             $write = PendingWrite::query()->for('items', $item->id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => 'items', 'record_id' => $item->id, 'team_id' => $item->team_id, 'version' => 0,
+                'server' => SunnyStore::server(), 'resource' => 'items', 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
             ]);
             $unsentDelete = $write->exists && $write->deletes;
             $write->fill([
@@ -391,13 +390,13 @@ class SunnyOutbox
         }
     }
 
-    private function deletedItem(?int $teamId, int $id): Item
+    private function deletedItem(int $teamId, int $id): Item
     {
-        if ($teamId !== null && ! Team::query()->where('server', SunnyStore::server())->whereKey($teamId)->exists()) {
+        if (! Team::query()->where('server', SunnyStore::server())->whereKey($teamId)->exists()) {
             throw ValidationException::withMessages(['team' => SunnySyncCoordinator::REFRESH_ADVICE]);
         }
 
-        return Item::onlyTrashed()->forCurrentServer()->when($teamId !== null, fn ($query) => $query->where('team_id', $teamId))->find($id)
+        return Item::onlyTrashed()->forCurrentServer()->where('team_id', $teamId)->find($id)
             ?? $this->gone('record', 'This thing is no longer in Recently deleted.');
     }
 

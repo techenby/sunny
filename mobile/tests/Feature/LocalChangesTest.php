@@ -6,6 +6,7 @@ use App\Http\Integrations\Sunny\Requests\ChecklistActionRequest;
 use App\Http\Integrations\Sunny\Requests\DeleteRecordRequest;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyWrites;
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
@@ -15,6 +16,7 @@ use App\Models\Recipe;
 use App\Models\Routine;
 use App\Models\RoutineOccurrenceStep;
 use App\Models\RoutineStep;
+use App\Models\Team;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
 use Native\Mobile\AsyncTask;
@@ -305,3 +307,21 @@ it('keeps a change and reports it when the sync can’t be started', function ()
         ->and($this->changes->queued(Item::class, 8))->toBe(['error' => null]);
     Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'Cache is unavailable');
 });
+
+it('restores or deletes forever only what the current team deleted', function (string $verb): void {
+    Team::query()->create(['id' => 2, 'server' => SunnyStore::server(), 'name' => 'Work', 'slug' => 'work']);
+    Item::find(10)->update(['team_id' => 2]);
+    Item::find(10)->delete();
+
+    $outcome = $this->changes->make(fn (Changes $changes) => $changes->{$verb}(10));
+
+    expect($outcome->message)->toBe('This thing is no longer in Recently deleted.')
+        ->and(Item::onlyTrashed()->find(10))->not->toBeNull();
+})->with(['restore', 'deleteForever']);
+
+it('asks for a refresh when restoring or deleting forever without a team on the phone', function (string $verb): void {
+    $this->changes->make(fn (Changes $changes) => $changes->delete(Item::class, 10));
+    Team::query()->delete();
+
+    expect($this->changes->make(fn (Changes $changes) => $changes->{$verb}(10))->message)->toBe(SunnySyncCoordinator::REFRESH_ADVICE);
+})->with(['restore', 'deleteForever']);

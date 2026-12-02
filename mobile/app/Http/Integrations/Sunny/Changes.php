@@ -33,12 +33,12 @@ final class Changes
 
     public function restore(int $itemId): Item
     {
-        return $this->outbox->restore(null, $itemId);
+        return $this->outbox->restore($this->currentTeam(), $itemId);
     }
 
     public function deleteForever(int $itemId): void
     {
-        $this->outbox->forceDelete(null, $itemId);
+        $this->outbox->forceDelete($this->currentTeam(), $itemId);
     }
 
     public function tickStep(int $stepId, bool $done): void
@@ -120,5 +120,10 @@ final class Changes
     public function discard(string $model, int $id): void
     {
         $this->outbox->discard(SunnyStore::type($model), $id);
+    }
+
+    private function currentTeam(): int
+    {
+        return (int) app(SunnyTeam::class)->current()?->id;
     }
 }
