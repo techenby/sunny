@@ -29,27 +29,17 @@
                     <x-ui.button ref="shared-recipe-open" a11y-label="Open your copy" tap="openSaved">Open</x-ui.button>
                 </row>
             @else
-                @if ($saveProblem !== null)
-                    @php
-                        $note = $this->saveNote();
-                    @endphp
-                    <x-ui.note
-                        ref="shared-recipe-problem"
-                        :tone="match ($saveProblem) { 'offline' => 'offline', 'unsent' => 'info', default => 'error' }"
-                        :ios="$saveProblem === 'offline' ? Ios::WifiSlash : Ios::ExclamationmarkCircle"
-                        :android="$saveProblem === 'offline' ? Android::WifiOff : Android::ErrorOutline"
-                        :title="$note['title']"
-                        :message="$note['message']"
-                    />
+                @if ($saveNote !== null)
+                    <x-ui.problem-note ref="shared-recipe-problem" :note="$saveNote" />
                 @endif
                 <x-ui.button
                     ref="shared-recipe-save"
                     class="w-full"
-                    :ios="$saveProblem === null ? Ios::SquareAndArrowDown : Ios::ArrowClockwise"
-                    :android="$saveProblem === null ? Android::Download : Android::Refresh"
+                    :ios="$saveNote === null ? Ios::SquareAndArrowDown : Ios::ArrowClockwise"
+                    :android="$saveNote === null ? Android::Download : Android::Refresh"
                     tap="save"
                 >
-                    {{ $saveProblem === null ? 'Save to '.($teamName ?? 'my recipes') : 'Try again' }}
+                    {{ $saveNote === null ? 'Save to '.($teamName ?? 'my recipes') : 'Try again' }}
                 </x-ui.button>
             @endif
         </column>

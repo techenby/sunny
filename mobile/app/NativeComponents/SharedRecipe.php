@@ -5,26 +5,26 @@ namespace App\NativeComponents;
 use App\Actions\OpenSharedRecipe;
 use App\Actions\SaveSharedRecipe;
 use App\Casts\RecipeLines;
+use App\Concerns\CallsTheServer;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Support\Offline;
-use Illuminate\Auth\AuthenticationException;
+use App\Support\ProblemNote;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
-use JsonException;
 use Native\Mobile\AsyncTask;
 use Native\Mobile\Attributes\Lazy;
 use Native\Mobile\Facades\Browser;
-use Native\Mobile\Facades\Network;
 use RuntimeException;
-use Saloon\Exceptions\Request\FatalRequestException;
-use Saloon\Exceptions\Request\RequestException;
 
 #[Lazy]
 class SharedRecipe extends Component
 {
+    use CallsTheServer;
+
     public string $state = 'loading';
 
     public string $message = '';
@@ -32,9 +32,7 @@ class SharedRecipe extends Component
     /** @var array<string, mixed>|null */
     public ?array $recipe = null;
 
-    public ?string $saveProblem = null;
-
-    public string $saveError = '';
+    public ?ProblemNote $saveNote = null;
 
     public ?string $saveUuid = null;
 
@@ -58,7 +56,7 @@ class SharedRecipe extends Component
         $this->state = 'loading';
         $this->message = '';
 
-        if (Network::status()?->connected === false) {
+        if (Offline::now()) {
             $this->loaded(['status' => 'offline']);
 
             return;
@@ -138,64 +136,36 @@ class SharedRecipe extends Component
             return;
         }
 
-        $this->saveProblem = null;
-        $this->saveError = '';
+        $this->saveNote = null;
         $team = app(SunnyTeam::class)->current();
 
         if ($team === null) {
-            $this->saveFailed(SunnySyncCoordinator::REFRESH_ADVICE);
-
-            return;
-        }
-
-        if (Network::status()?->connected === false) {
-            $this->saveProblem = 'offline';
+            $this->saveNote = self::saveFailure(SunnySyncCoordinator::REFRESH_ADVICE);
 
             return;
         }
 
         $this->saveUuid ??= (string) Str::uuid();
+        $result = $this->callServer(fn () => app(SaveSharedRecipe::class)->handle((string) $this->param('token'), $team, $this->saveUuid));
 
-        try {
-            $saved = app(SaveSharedRecipe::class)->handle((string) $this->param('token'), $team, $this->saveUuid);
-        } catch (FatalRequestException) {
-            $this->saveProblem = 'offline';
-
-            return;
-        } catch (RequestException $exception) {
-            $status = $exception->getResponse()->status();
-
-            if ($status === 404) {
-                $this->state = 'gone';
-                $this->recipe = null;
-
-                return;
-            }
-
-            $this->saveFailed(match ($status) {
-                403 => 'You can’t add recipes to '.$this->teamName().'.',
-                422 => $this->teamName().' isn’t one of your teams anymore.',
-                429 => 'Too many attempts. Please wait before trying again.',
-                default => 'The server couldn’t save it right now.',
-            });
-
-            return;
-        } catch (AuthenticationException|RuntimeException) {
-            $this->saveFailed('Unable to read your saved login. Unlock your device and try again.');
-
-            return;
-        } catch (JsonException) {
-            $saved = null;
-        }
-
-        if ($saved === null) {
-            $this->saveFailed('The server didn’t confirm the save.');
+        if ($result->is(ServerOutcome::Ok)) {
+            $this->savedId = $result->value['id'];
+            $this->alreadySaved = ! $result->value['created'];
 
             return;
         }
 
-        $this->savedId = $saved['id'];
-        $this->alreadySaved = ! $saved['created'];
+        if ($result->status() === 404) {
+            $this->state = 'gone';
+            $this->recipe = null;
+
+            return;
+        }
+
+        $this->saveNote = ProblemNote::from($result, failed: self::saveFailure($result->message('The server couldn’t save it right now.', [
+            403 => 'You can’t add recipes to '.$this->teamName().'.',
+            422 => $this->teamName().' isn’t one of your teams anymore.',
+        ], unconfirmed: 'The server didn’t confirm the save.')));
     }
 
     public function openSaved(): void
@@ -211,16 +181,6 @@ class SharedRecipe extends Component
     }
 
     /**
-     * @return array{title: string, message: string}
-     */
-    public function saveNote(): array
-    {
-        return $this->saveProblem === 'offline'
-            ? ['title' => Offline::TITLE, 'message' => Offline::ADVICE]
-            : ['title' => 'Couldn’t save', 'message' => $this->saveError.' Nothing’s been saved yet.'];
-    }
-
-    /**
      * @param  array{status: string, recipe?: array<string, mixed>, message?: string}  $result
      */
     protected function loaded(array $result): void
@@ -230,10 +190,9 @@ class SharedRecipe extends Component
         $this->recipe = $result['status'] === 'found' ? ($result['recipe'] ?? null) : null;
     }
 
-    protected function saveFailed(string $message): void
+    private static function saveFailure(string $message): ProblemNote
     {
-        $this->saveProblem = 'failed';
-        $this->saveError = $message;
+        return ProblemNote::failed('Couldn’t save', $message.' Nothing’s been saved yet.');
     }
 
     protected function placeholder(): View

@@ -2,19 +2,18 @@
 
 namespace App\NativeComponents;
 
-use App\Actions\DestroySession;
+use App\Concerns\CallsTheServer;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyConnector;
 use App\Support\Toast;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\View\View;
 use Native\Mobile\Facades\Browser;
-use RuntimeException;
-use Saloon\Exceptions\Request\FatalRequestException;
-use Saloon\Exceptions\Request\RequestException;
 
 class DeleteAccount extends Component
 {
+    use CallsTheServer;
+
     public string $password = '';
 
     public string $error = '';
@@ -33,49 +32,27 @@ class DeleteAccount extends Component
             return;
         }
 
-        try {
-            app(SunnyAuth::class)->deleteAccount($this->password);
-        } catch (AuthenticationException) {
+        $result = $this->callServer(fn () => app(SunnyAuth::class)->deleteAccount($this->password));
+        $this->password = '';
+
+        if ($result->is(ServerOutcome::Ok)) {
             $this->replaceStack('/');
 
             return;
-        } catch (RequestException $exception) {
-            $response = $exception->getResponse();
-
-            if ($response->status() === 401) {
-                rescue(fn () => app(DestroySession::class)->handle(), report: false);
-                $this->replaceStack('/');
-
-                return;
-            }
-
-            $this->error = match ($response->status()) {
-                422 => collect($response->json('errors') ?? [])->flatten()->first() ?? 'The server couldn’t delete your account.',
-                429 => 'Too many attempts. Please wait before trying again.',
-                default => 'The server is unavailable right now. Your account was not deleted.',
-            };
-
-            if ($response->status() === 422) {
-                $this->blockingTeams = collect($response->json('blocking_teams') ?? [])
-                    ->filter(fn (mixed $team): bool => is_array($team) && is_string($team['slug'] ?? null) && is_string($team['name'] ?? null))
-                    ->mapWithKeys(fn (array $team): array => [$team['slug'] => $team['name']])
-                    ->all();
-            }
-
-            return;
-        } catch (FatalRequestException) {
-            $this->error = 'Unable to connect to the server. Your account was not deleted.';
-
-            return;
-        } catch (RuntimeException) {
-            $this->error = 'Unable to read your saved login. Unlock your device and try again.';
-
-            return;
-        } finally {
-            $this->password = '';
         }
 
-        $this->replaceStack('/');
+        $this->error = match ($result->outcome) {
+            ServerOutcome::Redirected => '',
+            ServerOutcome::Offline => 'Unable to connect to the server. Your account was not deleted.',
+            default => $result->message('The server is unavailable right now. Your account was not deleted.', [
+                422 => $result->firstError() ?? 'The server couldn’t delete your account.',
+            ]),
+        };
+
+        $this->blockingTeams = collect($result->status() === 422 ? $result->response->json('blocking_teams') ?? [] : [])
+            ->filter(fn (mixed $team): bool => is_array($team) && is_string($team['slug'] ?? null) && is_string($team['name'] ?? null))
+            ->mapWithKeys(fn (array $team): array => [$team['slug'] => $team['name']])
+            ->all();
     }
 
     public function openTeamSettings(string $slug): void

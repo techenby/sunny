@@ -7,6 +7,7 @@ use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Models\Team;
 use Illuminate\Support\Facades\DB;
+use UnexpectedValueException;
 
 class DuplicateItem
 {
@@ -26,6 +27,8 @@ class DuplicateItem
         $copies = collect(is_array($records) ? $records : [])
             ->filter(fn (mixed $record): bool => is_array($record) && is_int($record['id'] ?? null) && $record['id'] > 0 && ($record['team_id'] ?? null) === $team->id)
             ->values();
+
+        throw_if($copies->isEmpty(), UnexpectedValueException::class, 'The server didn’t confirm the copies.');
 
         DB::transaction(fn () => $copies->each(fn (array $record) => $this->store->saveRecord('items', $record)));
 

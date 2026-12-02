@@ -3,29 +3,24 @@
 namespace App\Concerns;
 
 use App\Actions\CopyRecipeToTeam;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Models\Team;
-use App\Support\Offline;
+use App\Support\ProblemNote;
 use App\Support\Toast;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Str;
-use JsonException;
-use Native\Mobile\Facades\Network;
-use RuntimeException;
-use Saloon\Exceptions\Request\FatalRequestException;
-use Saloon\Exceptions\Request\RequestException;
 
 trait CopiesRecipeToTeam
 {
+    use CallsTheServer;
+
     public bool $showCopy = false;
 
     public ?int $copyTeamId = null;
 
-    public ?string $copyProblem = null;
-
-    public string $copyError = '';
+    public ?ProblemNote $copyNote = null;
 
     /** @var array<int, string> */
     public array $copyUuids = [];
@@ -52,24 +47,21 @@ trait CopiesRecipeToTeam
             $this->copyTeamId = array_key_first($teams);
         }
 
-        $this->copyProblem = null;
-        $this->copyError = '';
+        $this->copyNote = null;
         $this->showCopy = true;
     }
 
     public function closeCopy(): void
     {
         $this->showCopy = false;
-        $this->copyProblem = null;
-        $this->copyError = '';
+        $this->copyNote = null;
     }
 
     public function pickCopyTeam(int $id): void
     {
         if (isset($this->copyTeams()[$id])) {
             $this->copyTeamId = $id;
-            $this->copyProblem = null;
-            $this->copyError = '';
+            $this->copyNote = null;
         }
     }
 
@@ -82,90 +74,47 @@ trait CopiesRecipeToTeam
             return;
         }
 
-        $this->copyProblem = null;
-        $this->copyError = '';
-
-        if ($recipe['id'] < 0 || $this->queuedChange !== null) {
-            $this->copyProblem = 'unsent';
-            app(SunnySyncCoordinator::class)->dispatch();
-
-            return;
-        }
-
+        $this->copyNote = null;
         $from = Team::query()->where('server', SunnyStore::server())->find($recipe['team_id']);
         $to = Team::query()->where('server', SunnyStore::server())->find($this->copyTeamId);
 
         if (! $from?->slug || $to === null) {
-            $this->copyFailed(SunnySyncCoordinator::REFRESH_ADVICE);
-
-            return;
-        }
-
-        if (Network::status()?->connected === false) {
-            $this->copyProblem = 'offline';
+            $this->copyNote = self::copyFailure(SunnySyncCoordinator::REFRESH_ADVICE);
 
             return;
         }
 
         $this->copyUuids[$to->id] ??= (string) Str::uuid();
 
-        try {
-            $copy = app(CopyRecipeToTeam::class)->handle($from, $recipe['id'], $to, $this->copyUuids[$to->id]);
-        } catch (FatalRequestException) {
-            $this->copyProblem = 'offline';
+        $result = $this->callServer(
+            fn () => app(CopyRecipeToTeam::class)->handle($from, $recipe['id'], $to, $this->copyUuids[$to->id]),
+            hasUnsent: fn (): bool => $recipe['id'] < 0 || $this->queuedChange !== null,
+            flush: false,
+        );
+
+        if ($result->is(ServerOutcome::Ok)) {
+            unset($this->copyUuids[$to->id]);
+            $this->showCopy = false;
+            Toast::success('Copied to '.$teams[$to->id]);
 
             return;
-        } catch (RequestException $exception) {
-            $this->copyFailed(match ($exception->getResponse()->status()) {
+        }
+
+        $this->syncIfTheServerDisagreed($result);
+
+        $this->copyNote = ProblemNote::from(
+            $result,
+            failed: self::copyFailure($result->message('The server couldn’t copy it right now.', [
                 403 => 'You no longer have permission to copy this recipe.',
                 404 => $recipe['name'].' is no longer on the server.',
                 422 => $teams[$to->id].' isn’t one of your teams anymore.',
-                429 => 'Too many attempts. Please wait before trying again.',
-                default => 'The server couldn’t copy it right now.',
-            });
-            app(SunnySyncCoordinator::class)->dispatch();
-
-            return;
-        } catch (AuthenticationException|RuntimeException) {
-            $this->copyFailed('Unable to read your saved login. Unlock your device and try again.');
-
-            return;
-        } catch (JsonException) {
-            $copy = null;
-        }
-
-        if ($copy === null) {
-            $this->copyFailed('The server didn’t confirm the copy.');
-            app(SunnySyncCoordinator::class)->dispatch();
-
-            return;
-        }
-
-        unset($this->copyUuids[$to->id]);
-        $this->showCopy = false;
-        Toast::success('Copied to '.$teams[$to->id]);
+            ], unconfirmed: 'The server didn’t confirm the copy.')),
+            unsent: ProblemNote::unsent('Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first. Nothing’s been copied yet.'),
+        );
     }
 
-    /**
-     * @return array{title: string, message: string}
-     */
-    public function copyNote(): array
+    private static function copyFailure(string $message): ProblemNote
     {
-        if ($this->copyProblem === 'offline') {
-            return ['title' => Offline::TITLE, 'message' => Offline::ADVICE];
-        }
-
-        [$title, $message] = match ($this->copyProblem) {
-            'unsent' => ['Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first.'],
-            default => ['Couldn’t copy', $this->copyError],
-        };
-
-        return ['title' => $title, 'message' => $message.' Nothing’s been copied yet.'];
-    }
-
-    protected function copyFailed(string $message): void
-    {
-        $this->copyProblem = 'failed';
-        $this->copyError = $message;
+        return ProblemNote::failed('Couldn’t copy', $message.' Nothing’s been copied yet.');
     }
 }

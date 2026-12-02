@@ -6,6 +6,7 @@ use App\Actions\DestroySession;
 use App\Http\Integrations\Sunny\Requests\GetUserRequest;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Models\Onboarding;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\View\View;
@@ -60,7 +61,7 @@ class Home extends Component
 
             $this->error = 'Unable to check your session. Check your connection and try again.';
         } catch (RuntimeException) {
-            $this->error = 'Unable to read your saved login. Unlock your device and try again.';
+            $this->error = SunnyTokenStore::LOCKED;
         }
     }
 

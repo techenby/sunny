@@ -7,6 +7,7 @@ use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Models\PendingWrite;
 use App\Models\Team;
+use UnexpectedValueException;
 
 class SaveSharedRecipe
 {
@@ -16,15 +17,15 @@ class SaveSharedRecipe
     ) {}
 
     /**
-     * @return array{id: int, created: bool}|null
+     * @return array{id: int, created: bool}
      */
-    public function handle(string $shareToken, Team $team, string $clientUuid): ?array
+    public function handle(string $shareToken, Team $team, string $clientUuid): array
     {
         $response = $this->auth->authenticatedConnector()->send(new SaveSharedRecipeRequest($shareToken, $team->id, $clientUuid));
         $record = $response->json('data');
 
         if (! is_array($record) || ! is_int($record['id'] ?? null) || $record['id'] <= 0 || ($record['team_id'] ?? null) !== $team->id) {
-            return null;
+            throw new UnexpectedValueException('The server didn’t confirm the save.');
         }
 
         if (! PendingWrite::query()->for('recipes', $record['id'])->exists()) {

@@ -5,11 +5,11 @@ namespace App\NativeComponents;
 use App\Concerns\NeedsConnection;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyConnector;
+use App\Support\Offline;
 use App\Support\Toast;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 use Native\Mobile\Facades\Browser;
-use Native\Mobile\Facades\Network;
 use RuntimeException;
 
 class Register extends Component
@@ -57,7 +57,7 @@ class Register extends Component
             return;
         }
 
-        if (Network::status()?->connected === false) {
+        if (Offline::now()) {
             $this->failure = 'offline';
 
             return;

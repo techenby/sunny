@@ -8,6 +8,8 @@ use RuntimeException;
 
 class SunnyTokenStore
 {
+    public const string LOCKED = 'Unable to read your saved login. Unlock your device and try again.';
+
     public function __construct(private readonly SunnyConnector $connector) {}
 
     public function get(): ?string

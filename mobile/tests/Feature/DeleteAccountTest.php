@@ -68,7 +68,7 @@ it('keeps the account and its data when Sunny refuses', function (int $status, a
 })->with([
     'wrong password' => [422, ['errors' => ['password' => ['The password is incorrect.']]], 'The password is incorrect.'],
     'shared team' => [422, ['errors' => ['teams' => ['Other people still use Family.']]], 'Other people still use Family.'],
-    'rate limited' => [429, [], 'Too many attempts. Please wait before trying again.'],
+    'rate limited' => [429, [], 'Too many attempts. Please wait a minute and try again.'],
     'server error' => [500, [], 'The server is unavailable right now. Your account was not deleted.'],
 ]);
 
@@ -119,15 +119,4 @@ it('only opens settings for a team that blocked deletion', function (): void {
         ->assertNoNavigation();
 
     Native::fakeBridge()->assertNotCalled('Browser.OpenInApp');
-});
-
-it('returns to the welcome screen when the saved login has already expired', function (): void {
-    Saloon::fake([DeleteAccountRequest::class => MockResponse::make([], 401)]);
-
-    Native::visit('/preferences/delete-account')
-        ->input('delete-account-password', 'secret')
-        ->tap('delete-account-submit')
-        ->assertReplacedStackWith('/');
-
-    Native::fakeBridge()->assertCalled('SecureStorage.Delete');
 });

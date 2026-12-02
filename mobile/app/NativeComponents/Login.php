@@ -2,6 +2,7 @@
 
 namespace App\NativeComponents;
 
+use App\Http\Integrations\Sunny\ServerResult;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
@@ -82,7 +83,7 @@ class Login extends Component
                 301, 302, 303, 307, 308 => 'The server redirected the login request. Check the configured API URL uses HTTPS.',
                 401 => 'Your credentials were not accepted. Please try again.',
                 422 => $this->twoFactor ? 'The code is invalid or expired. Try again or restart login.' : 'Check your email and password and try again.',
-                429 => 'Too many attempts. Please wait before trying again.',
+                429 => ServerResult::TOO_MANY_ATTEMPTS,
                 default => 'The server is unavailable right now. Please try again.',
             };
         } catch (JsonException|UnexpectedValueException) {

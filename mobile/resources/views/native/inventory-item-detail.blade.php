@@ -357,26 +357,18 @@
                         <text font="medium" class="w-full text-center text-xs text-theme-on-surface-variant">Up to {{ DuplicateItem::MAX_COPIES }} at a time</text>
                     </column>
 
-                    @if ($copiesProblem !== null)
-                        @php($note = $this->copiesNote())
-                        <x-ui.note
-                            ref="item-copies-problem"
-                            :tone="match ($copiesProblem) { 'offline' => 'offline', 'unsent' => 'info', default => 'error' }"
-                            :ios="$copiesProblem === 'offline' ? Ios::WifiSlash : Ios::ExclamationmarkCircle"
-                            :android="$copiesProblem === 'offline' ? Android::WifiOff : Android::ErrorOutline"
-                            :title="$note['title']"
-                            :message="$note['message']"
-                        />
+                    @if ($copiesNote !== null)
+                        <x-ui.problem-note ref="item-copies-problem" :note="$copiesNote" />
                     @endif
                 </column>
 
                 <x-ui.sheet-confirm
                     ref="item-copies-submit"
-                    :ios="$copiesProblem === null ? Ios::SquareOnSquare : Ios::ArrowClockwise"
-                    :android="$copiesProblem === null ? Android::ContentCopy : Android::Refresh"
+                    :ios="$copiesNote === null ? Ios::SquareOnSquare : Ios::ArrowClockwise"
+                    :android="$copiesNote === null ? Android::ContentCopy : Android::Refresh"
                     tap="makeCopies"
                 >
-                    {{ $copiesProblem === null ? trans_choice('Make :count copy|Make :count copies', $copies) : 'Try again' }}
+                    {{ $copiesNote === null ? trans_choice('Make :count copy|Make :count copies', $copies) : 'Try again' }}
                 </x-ui.sheet-confirm>
             </column>
         @endif
@@ -418,26 +410,18 @@
                         @endforeach
                     </column>
 
-                    @if ($teamMoveProblem !== null)
-                        @php($note = $this->teamMoveNote())
-                        <x-ui.note
-                            ref="item-team-move-problem"
-                            :tone="match ($teamMoveProblem) { 'offline' => 'offline', 'unsent' => 'info', default => 'error' }"
-                            :ios="$teamMoveProblem === 'offline' ? Ios::WifiSlash : Ios::ExclamationmarkCircle"
-                            :android="$teamMoveProblem === 'offline' ? Android::WifiOff : Android::ErrorOutline"
-                            :title="$note['title']"
-                            :message="$note['message']"
-                        />
+                    @if ($teamMoveNote !== null)
+                        <x-ui.problem-note ref="item-team-move-problem" :note="$teamMoveNote" />
                     @endif
                 </column>
 
                 <x-ui.sheet-confirm
                     ref="item-team-move-submit"
-                    :ios="$teamMoveProblem === null ? Ios::ArrowLeftArrowRight : Ios::ArrowClockwise"
-                    :android="$teamMoveProblem === null ? Android::SwapHoriz : Android::Refresh"
+                    :ios="$teamMoveNote === null ? Ios::ArrowLeftArrowRight : Ios::ArrowClockwise"
+                    :android="$teamMoveNote === null ? Android::SwapHoriz : Android::Refresh"
                     tap="moveToTeam"
                 >
-                    {{ $teamMoveProblem === null ? 'Move to '.($moveTeams[$teamMoveTeamId] ?? 'another team') : 'Try again' }}
+                    {{ $teamMoveNote === null ? 'Move to '.($moveTeams[$teamMoveTeamId] ?? 'another team') : 'Try again' }}
                 </x-ui.sheet-confirm>
             </column>
         @endif

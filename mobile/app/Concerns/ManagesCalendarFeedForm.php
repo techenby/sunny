@@ -2,12 +2,12 @@
 
 namespace App\Concerns;
 
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyCalendar;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use Illuminate\Support\Str;
 use Native\Mobile\Attributes\Computed;
-use Throwable;
 
 trait ManagesCalendarFeedForm
 {
@@ -82,18 +82,14 @@ trait ManagesCalendarFeedForm
         }
 
         $this->saving = true;
+        $result = $this->callServer(fn () => app(SunnyCalendar::class)->saveFeed($team, $payload, $id));
+        $this->saving = false;
 
-        try {
-            app(SunnyCalendar::class)->saveFeed($team, $payload, $id);
-        } catch (Throwable $exception) {
-            $this->error = $this->feedFailureMessage($exception, 'save it');
-
-            return;
-        } finally {
-            $this->saving = false;
+        if ($result->is(ServerOutcome::Ok)) {
+            $this->back();
+        } else {
+            $this->error = $this->feedFailureMessage($result, 'save it') ?? '';
         }
-
-        $this->back();
     }
 
     protected function feedUrl(): string

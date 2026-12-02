@@ -302,27 +302,19 @@
                         </column>
                     </column>
 
-                    @if ($copyProblem !== null)
-                        @php($note = $this->copyNote())
-                        <x-ui.note
-                            ref="recipe-copy-problem"
-                            :tone="match ($copyProblem) { 'offline' => 'offline', 'unsent' => 'info', default => 'error' }"
-                            :ios="$copyProblem === 'offline' ? Ios::WifiSlash : Ios::ExclamationmarkCircle"
-                            :android="$copyProblem === 'offline' ? Android::WifiOff : Android::ErrorOutline"
-                            :title="$note['title']"
-                            :message="$note['message']"
-                        />
+                    @if ($copyNote !== null)
+                        <x-ui.problem-note ref="recipe-copy-problem" :note="$copyNote" />
                     @endif
 
                 </column>
 
                 <x-ui.sheet-confirm
                     ref="recipe-copy-submit"
-                    :ios="$copyProblem === null ? Ios::SquareOnSquare : Ios::ArrowClockwise"
-                    :android="$copyProblem === null ? Android::FileCopy : Android::Refresh"
+                    :ios="$copyNote === null ? Ios::SquareOnSquare : Ios::ArrowClockwise"
+                    :android="$copyNote === null ? Android::FileCopy : Android::Refresh"
                     tap="copyToTeam"
                 >
-                    {{ $copyProblem === null ? 'Copy to '.($copyTeams[$copyTeamId] ?? 'another team') : 'Try again' }}
+                    {{ $copyNote === null ? 'Copy to '.($copyTeams[$copyTeamId] ?? 'another team') : 'Try again' }}
                 </x-ui.sheet-confirm>
             </column>
         @endif
@@ -333,7 +325,7 @@
             @php($thumb = $recipe['thumb_url'] ?? $recipe['photo_url'] ?? null)
             @php($shareUrl = $this->shareUrl())
             @php([$shareIos, $shareAndroid, $shareTap, $shareLabel] = match (true) {
-                $shareProblem !== null => [Ios::ArrowClockwise, Android::Refresh, 'retryShare', 'Try again'],
+                $shareNote !== null => [Ios::ArrowClockwise, Android::Refresh, 'retryShare', 'Try again'],
                 (bool) $shareUrl => [Ios::SquareAndArrowUp, Android::Share, 'sendLink', 'Send link'],
                 default => [Ios::Link, Android::Link, 'turnOnLink', 'Turn on public link'],
             })
@@ -405,16 +397,8 @@
                         </column>
                     @endif
 
-                    @if ($shareProblem !== null)
-                        @php($note = $this->shareNote())
-                        <x-ui.note
-                            ref="recipe-share-problem"
-                            :tone="match ($shareProblem) { 'offline' => 'offline', 'unsent' => 'info', default => 'error' }"
-                            :ios="$shareProblem === 'offline' ? Ios::WifiSlash : Ios::ExclamationmarkCircle"
-                            :android="$shareProblem === 'offline' ? Android::WifiOff : Android::ErrorOutline"
-                            :title="$note['title']"
-                            :message="$note['message']"
-                        />
+                    @if ($shareNote !== null)
+                        <x-ui.problem-note ref="recipe-share-problem" :note="$shareNote" />
                     @endif
 
                 </column>
