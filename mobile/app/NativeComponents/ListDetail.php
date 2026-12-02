@@ -3,20 +3,21 @@
 namespace App\NativeComponents;
 
 use App\Concerns\ChecksSunnySync;
+use App\Concerns\MakesLocalChanges;
 use App\Concerns\ShowsQueuedChange;
 use App\Enums\ChecklistType;
-use App\Http\Integrations\Sunny\SunnyOutbox;
-use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\Changes;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Icons\Android;
 use App\Icons\Ios;
-use App\Models\PendingWrite;
+use App\Models\Checklist;
+use App\Models\ChecklistItem;
 use App\Support\Toast;
 use App\Support\ToastAction;
 use App\Ui\Menu;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Attributes\On;
@@ -29,6 +30,7 @@ use Native\Mobile\Facades\Dialog;
 class ListDetail extends Component
 {
     use ChecksSunnySync;
+    use MakesLocalChanges;
     use ShowsQueuedChange;
 
     public string $newItem = '';
@@ -65,8 +67,7 @@ class ListDetail extends Component
         }
 
         $items = collect(Lists::itemsOf($this->checklist['id']));
-        $errors = PendingWrite::query()->forCurrentServer()->where('resource', 'checklist_items')
-            ->whereIn('record_id', $items->pluck('id'))->whereNotNull('error')->pluck('error', 'record_id');
+        $errors = app(LocalChanges::class)->refused(ChecklistItem::class, $items->pluck('id'));
 
         return $items->map(fn (array $item): array => [
             'id' => $item['id'],
@@ -122,7 +123,7 @@ class ListDetail extends Component
 
         $payload = ['checklist_id' => $this->checklist['id'], 'name' => $name, ...($url !== '' ? ['url' => $url] : [])];
 
-        if ($this->change(fn (SunnyOutbox $outbox) => $outbox->queue('checklist_items', $this->checklist['team_id'], $payload))) {
+        if ($this->change(fn (Changes $changes): int => $changes->save(ChecklistItem::class, $payload, teamId: $this->checklist['team_id']))->ok) {
             $this->newItem = '';
             $this->newItemUrl = '';
         }
@@ -150,7 +151,7 @@ class ListDetail extends Component
         $item = collect($this->items)->firstWhere('id', $id);
 
         if ($item !== null) {
-            $this->change(fn (SunnyOutbox $outbox) => $outbox->queue('checklist_items', $this->checklist['team_id'], ['completed' => ! $item['completed']], $id));
+            $this->change(fn (Changes $changes): int => $changes->save(ChecklistItem::class, ['completed' => ! $item['completed']], $id));
         }
     }
 
@@ -209,7 +210,7 @@ class ListDetail extends Component
             ...(($url !== '' ? $url : null) !== $item['url'] ? ['url' => $url !== '' ? $url : null] : []),
         ];
 
-        if ($changes === [] || $this->change(fn (SunnyOutbox $outbox) => $outbox->queue('checklist_items', $this->checklist['team_id'], $changes, $item['id']))) {
+        if ($changes === [] || $this->change(fn (Changes $local): int => $local->save(ChecklistItem::class, $changes, $item['id']))->ok) {
             $this->cancelEdit();
         }
     }
@@ -250,7 +251,7 @@ class ListDetail extends Component
             $this->cancelEdit();
         }
 
-        $this->change(fn (SunnyOutbox $outbox) => $outbox->delete('checklist_items', $this->checklist['team_id'], $id));
+        $this->change(fn (Changes $changes) => $changes->delete(ChecklistItem::class, $id));
     }
 
     /**
@@ -328,14 +329,14 @@ class ListDetail extends Component
             $this->cancelEdit();
         }
 
-        $this->change(fn (SunnyOutbox $outbox) => $outbox->clearCompleted($this->checklist['team_id'], $this->checklist['id']));
+        $this->change(fn (Changes $changes) => $changes->clearDone($this->checklist['id']));
     }
 
     public function uncheckAll(): void
     {
         $ids = array_column($this->completedItems, 'id');
 
-        if ($this->checklist !== null && $ids !== [] && $this->change(fn (SunnyOutbox $outbox) => $outbox->resetChecklist($this->checklist['team_id'], $this->checklist['id']))) {
+        if ($this->checklist !== null && $ids !== [] && $this->change(fn (Changes $changes) => $changes->uncheckAll($this->checklist['id']))->ok) {
             Toast::success(trans_choice(':count item unchecked|:count items unchecked', count($ids)), action: new ToastAction('Undo', 'undo-uncheck', [
                 'list' => $this->checklist['id'],
                 'items' => $ids,
@@ -360,13 +361,7 @@ class ListDetail extends Component
             return;
         }
 
-        $this->change(function (SunnyOutbox $outbox) use ($ids): void {
-            $outbox->discard('checklist_resets', $this->checklist['id']);
-
-            foreach ($ids as $id) {
-                $outbox->queue('checklist_items', $this->checklist['team_id'], ['completed' => true], $id);
-            }
-        });
+        $this->change(fn (Changes $changes) => $changes->recheck($this->checklist['id'], $ids));
     }
 
     #[On(ButtonPressed::class)]
@@ -383,7 +378,7 @@ class ListDetail extends Component
 
     public function deleteList(): void
     {
-        if ($this->checklist !== null && $this->change(fn (SunnyOutbox $outbox) => $outbox->delete('checklists', $this->checklist['team_id'], $this->checklist['id']))) {
+        if ($this->checklist !== null && $this->change(fn (Changes $changes) => $changes->delete(Checklist::class, $this->checklist['id']))->ok) {
             $this->back();
         }
     }
@@ -452,22 +447,5 @@ class ListDetail extends Component
             && ($typing || str_contains((string) parse_url($url, PHP_URL_HOST), '.'));
 
         return $isWebAddress ? '' : 'That’s not a web address. Try one like lego.com';
-    }
-
-    private function change(callable $callback): bool
-    {
-        try {
-            $callback(app(SunnyOutbox::class));
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to save on this phone. Try again.';
-
-            return false;
-        }
-
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->error = '';
-        $this->refreshLocalSyncedData();
-
-        return true;
     }
 }

@@ -5,10 +5,10 @@ namespace App\NativeComponents;
 use App\Concerns\ChecksSunnySync;
 use App\Concerns\ShowsCalendarEvents;
 use App\Enums\TimeOfDay;
-use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\Changes;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySync;
-use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Http\Integrations\Sunny\SunnyTokenStore;
 use App\Models\Routine;
@@ -18,7 +18,6 @@ use App\Support\CalendarAgenda;
 use App\Support\Toast;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Native\Mobile\AsyncTask;
 use Native\Mobile\Attributes\Computed;
@@ -218,14 +217,14 @@ class Today extends Component
             return;
         }
 
-        try {
-            app(SunnyOutbox::class)->queueRoutineStep($id, ! $step['completed']);
+        $outcome = app(LocalChanges::class)->make(fn (Changes $changes) => $changes->tickStep($id, ! $step['completed']));
+
+        if ($outcome->ok) {
             $this->justTicked = $step['completed'] ? null : $id;
-        } catch (ValidationException $exception) {
-            Toast::error(collect($exception->errors())->flatten()->first());
+        } else {
+            Toast::error($outcome->message ?? 'Unable to save on this phone. Try again.');
         }
 
-        app(SunnySyncCoordinator::class)->dispatch();
         unset($this->routines);
     }
 

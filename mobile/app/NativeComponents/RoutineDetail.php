@@ -3,18 +3,18 @@
 namespace App\NativeComponents;
 
 use App\Concerns\ChecksSunnySync;
+use App\Concerns\MakesLocalChanges;
 use App\Concerns\ShowsQueuedChange;
 use App\Enums\RoutineFrequency;
 use App\Enums\TimeOfDay;
-use App\Http\Integrations\Sunny\SunnyOutbox;
-use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\Changes;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Icons\Android;
 use App\Icons\Ios;
-use App\Models\PendingWrite;
+use App\Models\Routine;
 use App\Models\RoutineStep;
 use App\Ui\Menu;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Attributes\On;
@@ -25,6 +25,7 @@ use Native\Mobile\Facades\Dialog;
 class RoutineDetail extends Component
 {
     use ChecksSunnySync;
+    use MakesLocalChanges;
     use ShowsQueuedChange;
 
     public string $newStep = '';
@@ -64,8 +65,7 @@ class RoutineDetail extends Component
         }
 
         $steps = collect(Routines::stepsOf($this->routine['id']));
-        $errors = PendingWrite::query()->forCurrentServer()->where('resource', 'routine_steps')
-            ->whereIn('record_id', $steps->pluck('id'))->whereNotNull('error')->pluck('error', 'record_id');
+        $errors = app(LocalChanges::class)->refused(RoutineStep::class, $steps->pluck('id'));
 
         if ($this->reordering) {
             $order = array_flip($this->stepOrder);
@@ -140,7 +140,7 @@ class RoutineDetail extends Component
     public function removeStep(int $id): void
     {
         if (collect($this->steps)->contains('id', $id)) {
-            $this->change(fn (SunnyOutbox $outbox) => $outbox->delete('routine_steps', $this->routine['team_id'], $id));
+            $this->change(fn (Changes $changes) => $changes->delete(RoutineStep::class, $id));
         }
     }
 
@@ -176,13 +176,7 @@ class RoutineDetail extends Component
             return;
         }
 
-        $this->change(function (SunnyOutbox $outbox) use ($order): void {
-            $outbox->queue('routines', $this->routine['team_id'], ['step_order' => $order], $this->routine['id']);
-
-            foreach ($order as $index => $id) {
-                RoutineStep::query()->whereKey($id)->update(['position' => $index + 1]);
-            }
-        });
+        $this->change(fn (Changes $changes) => $changes->reorderSteps($this->routine['id'], $order));
     }
 
     public function edit(): void
@@ -237,7 +231,7 @@ class RoutineDetail extends Component
 
     public function deleteRoutine(): void
     {
-        if ($this->routine !== null && $this->change(fn (SunnyOutbox $outbox) => $outbox->delete('routines', $this->routine['team_id'], $this->routine['id']))) {
+        if ($this->routine !== null && $this->change(fn (Changes $changes) => $changes->delete(Routine::class, $this->routine['id']))->ok) {
             $this->back();
         }
     }
@@ -273,13 +267,13 @@ class RoutineDetail extends Component
     /** @param array{routine_id?: int, name: string} $payload */
     private function saveStep(array $payload, ?int $id = null): bool
     {
-        return $this->change(function (SunnyOutbox $outbox) use ($payload, $id) {
+        return $this->change(function (Changes $changes) use ($payload, $id): int {
             Validator::make(['step' => $payload['name']], ['step' => ['string', 'max:255']], [
                 'step.max' => 'The step is too long (255 characters max).',
             ])->validate();
 
-            $outbox->queue('routine_steps', $this->routine['team_id'], $payload, $id);
-        });
+            return $changes->save(RoutineStep::class, $payload, $id, $this->routine['team_id']);
+        })->ok;
     }
 
     private function moveStep(int $id, int $offset): void
@@ -303,22 +297,5 @@ class RoutineDetail extends Component
         $this->stepOrder = [];
         $this->movedStepId = null;
         unset($this->steps);
-    }
-
-    private function change(callable $callback): bool
-    {
-        try {
-            $callback(app(SunnyOutbox::class));
-        } catch (ValidationException $exception) {
-            $this->error = collect($exception->errors())->flatten()->first() ?? 'Unable to save on this phone. Try again.';
-
-            return false;
-        }
-
-        app(SunnySyncCoordinator::class)->dispatch();
-        $this->error = '';
-        $this->refreshLocalSyncedData();
-
-        return true;
     }
 }
