@@ -62,7 +62,7 @@ it('turns the link on and sends it with the share sheet', function (): void {
         ->tap('Share')
         ->tap('recipe-share-submit')
         ->assertSet('showShare', true)
-        ->assertSet('shareProblem', null)
+        ->assertSet('shareNote', null)
         ->assertSee('Your link is on. Anyone who has it can open this recipe in a browser.')
         ->assertSee('Anyone with the link can see it')
         ->assertSee('sunny.example/recipes/shared/0b7f1c2e-6a1d-4c55-9a51-2f3e4d5c6b7a')
@@ -141,7 +141,7 @@ it('keeps the recipe private while offline and lets them try again', function ()
     expect(Recipe::find(1)->share_url)->toBeNull();
 
     $screen->tap('recipe-share-submit')
-        ->assertSet('shareProblem', null)
+        ->assertSet('shareNote', null)
         ->assertSee('Send link');
 
     expect(Recipe::find(1)->share_url)->toBe(SHARE_URL);

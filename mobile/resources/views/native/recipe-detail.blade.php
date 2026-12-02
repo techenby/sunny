@@ -325,7 +325,7 @@
             @php($thumb = $recipe['thumb_url'] ?? $recipe['photo_url'] ?? null)
             @php($shareUrl = $this->shareUrl())
             @php([$shareIos, $shareAndroid, $shareTap, $shareLabel] = match (true) {
-                $shareProblem !== null => [Ios::ArrowClockwise, Android::Refresh, 'retryShare', 'Try again'],
+                $shareNote !== null => [Ios::ArrowClockwise, Android::Refresh, 'retryShare', 'Try again'],
                 (bool) $shareUrl => [Ios::SquareAndArrowUp, Android::Share, 'sendLink', 'Send link'],
                 default => [Ios::Link, Android::Link, 'turnOnLink', 'Turn on public link'],
             })
@@ -397,16 +397,8 @@
                         </column>
                     @endif
 
-                    @if ($shareProblem !== null)
-                        @php($note = $this->shareNote())
-                        <x-ui.note
-                            ref="recipe-share-problem"
-                            :tone="match ($shareProblem) { 'offline' => 'offline', 'unsent' => 'info', default => 'error' }"
-                            :ios="$shareProblem === 'offline' ? Ios::WifiSlash : Ios::ExclamationmarkCircle"
-                            :android="$shareProblem === 'offline' ? Android::WifiOff : Android::ErrorOutline"
-                            :title="$note['title']"
-                            :message="$note['message']"
-                        />
+                    @if ($shareNote !== null)
+                        <x-ui.problem-note ref="recipe-share-problem" :note="$shareNote" />
                     @endif
 
                 </column>
