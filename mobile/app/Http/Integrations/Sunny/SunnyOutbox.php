@@ -6,6 +6,7 @@ use App\Models\ChecklistItem;
 use App\Models\Item;
 use App\Models\ItemPhoto;
 use App\Models\PendingWrite;
+use App\Models\Recipe;
 use App\Models\RoutineOccurrence;
 use App\Models\RoutineOccurrenceStep;
 use App\Models\Team;
@@ -82,7 +83,7 @@ class SunnyOutbox
             }
 
             $write = PendingWrite::query()->for($kind, $record->id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => $kind->value, 'record_id' => $record->id, 'team_id' => $teamId,
+                'server' => SunnyStore::server(), 'resource' => $kind, 'record_id' => $record->id, 'team_id' => $teamId,
                 'client_uuid' => $id === null ? (string) Str::uuid() : null, 'payload' => [], 'version' => 0,
             ]);
             $removePhoto = $photoPath === null && (($write->payload['remove_photo'] ?? false) || ($payload['remove_photo'] ?? false));
@@ -111,7 +112,7 @@ class SunnyOutbox
             $record = $kind->model()::query()->findOrFail($id);
             $ownerKey = $kind->ownerKey();
             $write = PendingWrite::query()->for($kind, $id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => $kind->value, 'record_id' => $id, 'team_id' => $teamId, 'version' => 0,
+                'server' => SunnyStore::server(), 'resource' => $kind, 'record_id' => $id, 'team_id' => $teamId, 'version' => 0,
             ]);
             $write->fill([
                 'payload' => $ownerKey !== null ? [$ownerKey => $record->{$ownerKey}] : [],
@@ -155,7 +156,7 @@ class SunnyOutbox
             $item->restore();
 
             $write = PendingWrite::query()->for(SyncedKind::Items, $item->id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => SyncedKind::Items->value, 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
+                'server' => SunnyStore::server(), 'resource' => SyncedKind::Items, 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
             ]);
             $write->fill([
                 'payload' => ['restore' => true],
@@ -176,7 +177,7 @@ class SunnyOutbox
 
         DB::transaction(function () use ($item, $teamId): void {
             $write = PendingWrite::query()->for(SyncedKind::Items, $item->id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => SyncedKind::Items->value, 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
+                'server' => SunnyStore::server(), 'resource' => SyncedKind::Items, 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
             ]);
             $unsentDelete = $write->exists && $write->deletes;
             $write->fill([
@@ -341,7 +342,7 @@ class SunnyOutbox
     {
         $inUse = PendingWrite::query()->pluck('photo_path')
             ->merge(Item::withTrashed()->pluck('photo_url'))
-            ->merge(SyncedKind::Recipes->model()::query()->pluck('photo_url'))
+            ->merge(Recipe::query()->pluck('photo_url'))
             ->merge(ItemPhoto::query()->pluck('url'))
             ->filter()->flip();
 

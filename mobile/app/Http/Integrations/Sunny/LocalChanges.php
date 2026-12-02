@@ -73,7 +73,7 @@ final class LocalChanges
         $childKey = $kind->childKey();
 
         return collect($ids)->contains(fn (int $id): bool => $id < 0)
-            || PendingWrite::query()->forCurrentServer()->whereIn('resource', $kind === SyncedKind::Checklists ? [$kind->value, 'checklist_clears', 'checklist_resets'] : [$kind->value])->whereIn('record_id', $ids)->exists()
+            || PendingWrite::query()->forCurrentServer()->whereIn('resource', $kind === SyncedKind::Checklists ? [$kind, 'checklist_clears', 'checklist_resets'] : [$kind])->whereIn('record_id', $ids)->exists()
             || ($childKind !== null && PendingWrite::query()->forCurrentServer()->where('resource', $childKind)->get()
                 ->contains(fn (PendingWrite $write): bool => in_array($write->payload[$childKey] ?? null, $ids, true)));
     }

@@ -52,8 +52,8 @@ class SunnyStore
             }
 
             foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->inSnapshot()) as $kind) {
-                $pendingIds = $pending->where('resource', $kind->value)->pluck('record_id');
-                $pendingUuids = $pending->where('resource', $kind->value)->pluck('client_uuid')->filter();
+                $pendingIds = $pending->filter->isFor($kind)->pluck('record_id');
+                $pendingUuids = $pending->filter->isFor($kind)->pluck('client_uuid')->filter();
                 [$ownerKey, $ownerIds] = $kind->ownerKind() !== null ? [$kind->ownerKey(), $kind->ownerKind()->model()::query()->pluck('id')] : ['team_id', $teamIds];
                 $records = collect($snapshot[$kind->value])->filter(fn (array $record): bool => ($kind->keepsDeleted() || empty($record['deleted_at'])) && $ownerIds->contains($record[$ownerKey]));
                 $kind->stored()->whereNotIn('id', $records->pluck('id')->merge($pendingIds))->forceDelete();
@@ -65,7 +65,7 @@ class SunnyStore
 
             foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->ownerKind() !== null) as $kind) {
                 $orphans = $kind->model()::query()->whereNotIn($kind->ownerKey(), $kind->ownerKind()->stored()->select('id'))->pluck('id');
-                PendingWrite::query()->where('resource', $kind->value)->whereIn('record_id', $orphans)->delete();
+                PendingWrite::query()->where('resource', $kind)->whereIn('record_id', $orphans)->delete();
                 $kind->model()::query()->whereKey($orphans)->delete();
             }
 
@@ -171,8 +171,8 @@ class SunnyStore
             RoutineOccurrence::query()->delete();
             DB::table('routine_days')->delete();
             foreach (SyncedKind::cases() as $kind) {
-                $kept = $pending->where('resource', $kind->value)->pluck('record_id')
-                    ->merge($kind->childKind() !== null ? $pending->where('resource', $kind->childKind()->value)->pluck('payload.'.$kind->childKey()) : []);
+                $kept = $pending->filter->isFor($kind)->pluck('record_id')
+                    ->merge($kind->childKind() !== null ? $pending->filter->isFor($kind->childKind())->pluck('payload.'.$kind->childKey()) : []);
                 $kind->stored()->whereNotIn('id', $kept)->forceDelete();
             }
             Team::query()->whereNotIn('id', $pending->pluck('team_id'))->delete();
