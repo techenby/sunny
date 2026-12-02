@@ -44,26 +44,44 @@ enum SyncedKind: string
             ?? throw new ValueError("{$class} is not a synced kind.");
     }
 
-    /** @return array{0: self, 1: string, 2: string}|null */
-    public function owner(): ?array
+    public function ownerKind(): ?self
     {
         return match ($this) {
-            self::ItemPhotos => [self::Items, 'item_id', 'photos'],
-            self::ChecklistItems => [self::Checklists, 'checklist_id', 'items'],
-            self::RoutineSteps => [self::Routines, 'routine_id', 'steps'],
+            self::ItemPhotos => self::Items,
+            self::ChecklistItems => self::Checklists,
+            self::RoutineSteps => self::Routines,
             default => null,
         };
     }
 
-    /** @return array{0: self, 1: string}|null */
-    public function children(): ?array
+    public function ownerKey(): ?string
     {
         return match ($this) {
-            self::Items => [self::ItemPhotos, 'item_id'],
-            self::Checklists => [self::ChecklistItems, 'checklist_id'],
-            self::Routines => [self::RoutineSteps, 'routine_id'],
+            self::ItemPhotos => 'item_id',
+            self::ChecklistItems => 'checklist_id',
+            self::RoutineSteps => 'routine_id',
             default => null,
         };
+    }
+
+    public function ownerRelation(): ?string
+    {
+        return match ($this) {
+            self::ItemPhotos => 'photos',
+            self::ChecklistItems => 'items',
+            self::RoutineSteps => 'steps',
+            default => null,
+        };
+    }
+
+    public function childKind(): ?self
+    {
+        return array_find(self::cases(), fn (self $kind): bool => $kind->ownerKind() === $this);
+    }
+
+    public function childKey(): ?string
+    {
+        return $this->childKind()?->ownerKey();
     }
 
     /** @return list<string> */
@@ -107,7 +125,7 @@ enum SyncedKind: string
     public function references(): array
     {
         return [
-            ...($this->owner() !== null ? [$this->owner()[1]] : []),
+            ...($this->ownerKey() !== null ? [$this->ownerKey()] : []),
             ...(in_array($this, [self::Recipes, self::Items], true) ? ['parent_id'] : []),
         ];
     }
@@ -130,10 +148,9 @@ enum SyncedKind: string
     public function inTeam(int $teamId): Builder
     {
         $query = $this->model()::query()->where('server', SunnyStore::server());
-        $owner = $this->owner();
 
-        return $owner !== null
-            ? $query->whereIn($owner[1], $owner[0]->inTeam($teamId)->select('id'))
+        return $this->ownerKind() !== null
+            ? $query->whereIn($this->ownerKey(), $this->ownerKind()->inTeam($teamId)->select('id'))
             : $query->where('team_id', $teamId);
     }
 }

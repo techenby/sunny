@@ -14,21 +14,22 @@ it('stores only columns its table has', function (SyncedKind $kind) {
 })->with(SyncedKind::cases());
 
 it('points at other records through columns its table has', function (SyncedKind $kind) {
-    $keys = [...$kind->references(), ...($kind->owner() !== null ? [$kind->owner()[1]] : ['team_id'])];
+    $keys = [...$kind->references(), $kind->ownerKey() ?? 'team_id'];
 
     expect(columnsOf($kind))->toContain(...$keys);
 })->with(SyncedKind::cases());
 
 it('has children that name it as their owner, and an owner that names it as its children', function (SyncedKind $kind) {
-    [$ownerKind, $ownerKey] = $kind->owner() ?? [null, null];
-    [$childKind, $childKey] = $kind->children() ?? [null, null];
-
-    expect($ownerKind?->children())->toBe($ownerKind === null ? null : [$kind, $ownerKey])
-        ->and($childKind === null ? null : array_slice($childKind->owner(), 0, 2))->toBe($childKind === null ? null : [$kind, $childKey]);
+    expect($kind->ownerKey() === null)->toBe($kind->ownerKind() === null)
+        ->and($kind->ownerRelation() === null)->toBe($kind->ownerKind() === null)
+        ->and($kind->ownerKind()?->childKind())->toBe($kind->ownerKind() === null ? null : $kind)
+        ->and($kind->ownerKind()?->childKey())->toBe($kind->ownerKey())
+        ->and($kind->childKind()?->ownerKind())->toBe($kind->childKind() === null ? null : $kind)
+        ->and($kind->childKind()?->ownerKey())->toBe($kind->childKey());
 })->with(SyncedKind::cases());
 
 it('is declared after the kind that owns it', function (SyncedKind $kind) {
-    $ownerKind = $kind->owner()[0] ?? null;
+    $ownerKind = $kind->ownerKind();
 
     expect($ownerKind === null || array_search($ownerKind, SyncedKind::cases(), true) < array_search($kind, SyncedKind::cases(), true))->toBeTrue();
 })->with(SyncedKind::cases());
@@ -38,7 +39,7 @@ it('is found again from its model', function (SyncedKind $kind) {
 })->with(SyncedKind::cases());
 
 it('orders a child kind it owns', function (SyncedKind $kind) {
-    expect($kind->orderKey() === null || $kind->children() !== null)->toBeTrue();
+    expect($kind->orderKey() === null || $kind->childKind() !== null)->toBeTrue();
 })->with(SyncedKind::cases());
 
 it('refers to other records only through the item, list, routine and parent keys', function () {

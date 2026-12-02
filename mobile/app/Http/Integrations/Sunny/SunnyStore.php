@@ -60,8 +60,7 @@ class SunnyStore
             foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->inSnapshot()) as $kind) {
                 $pendingIds = $pending->where('resource', $kind->value)->pluck('record_id');
                 $pendingUuids = $pending->where('resource', $kind->value)->pluck('client_uuid')->filter();
-                $owner = $kind->owner();
-                [$ownerKey, $ownerIds] = $owner !== null ? [$owner[1], $owner[0]->model()::query()->pluck('id')] : ['team_id', $teamIds];
+                [$ownerKey, $ownerIds] = $kind->ownerKind() !== null ? [$kind->ownerKey(), $kind->ownerKind()->model()::query()->pluck('id')] : ['team_id', $teamIds];
                 $records = collect($snapshot[$kind->value])->filter(fn (array $record): bool => ($kind->keepsDeleted() || empty($record['deleted_at'])) && $ownerIds->contains($record[$ownerKey]));
                 $kind->stored()->whereNotIn('id', $records->pluck('id')->merge($pendingIds))->forceDelete();
                 $records = $records->reject(fn (array $record): bool => $pendingIds->contains($record['id']) || $pendingUuids->contains($record['client_uuid'] ?? null));
@@ -70,9 +69,8 @@ class SunnyStore
                 }
             }
 
-            foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->owner() !== null) as $kind) {
-                [$ownerKind, $ownerKey] = $kind->owner();
-                $orphans = $kind->model()::query()->whereNotIn($ownerKey, $ownerKind->stored()->select('id'))->pluck('id');
+            foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->ownerKind() !== null) as $kind) {
+                $orphans = $kind->model()::query()->whereNotIn($kind->ownerKey(), $kind->ownerKind()->stored()->select('id'))->pluck('id');
                 PendingWrite::query()->where('resource', $kind->value)->whereIn('record_id', $orphans)->delete();
                 $kind->model()::query()->whereKey($orphans)->delete();
             }

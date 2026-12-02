@@ -30,8 +30,8 @@ class SunnyOutbox
     {
         $this->ensureRecordInTeam($kind, $teamId, $id);
         $model = $kind->model();
-        if ($owner = $kind->owner()) {
-            [$ownerKind, $ownerKey] = $owner;
+        if ($ownerKind = $kind->ownerKind()) {
+            $ownerKey = $kind->ownerKey();
             $payload[$ownerKey] = $id === null ? ($payload[$ownerKey] ?? null) : $model::query()->whereKey($id)->value($ownerKey);
             if (! $ownerKind->inTeam($teamId)->whereKey($payload[$ownerKey])->exists()) {
                 $noun = match ($ownerKind) {
@@ -109,7 +109,7 @@ class SunnyOutbox
             }
 
             $record = $kind->model()::query()->findOrFail($id);
-            $ownerKey = $kind->owner()[1] ?? null;
+            $ownerKey = $kind->ownerKey();
             $write = PendingWrite::query()->for($kind, $id)->first() ?? new PendingWrite([
                 'server' => SunnyStore::server(), 'resource' => $kind->value, 'record_id' => $id, 'team_id' => $teamId, 'version' => 0,
             ]);
@@ -123,7 +123,7 @@ class SunnyOutbox
             ])->save();
             $record->delete();
 
-            if ($kind->children() !== null) {
+            if ($kind->childKind() !== null) {
                 $this->forgetChildren($kind, $id, keepSynced: $kind->keepsDeleted());
             }
 
@@ -267,7 +267,7 @@ class SunnyOutbox
 
             $kind->stored()->whereKey($id)->forceDelete();
 
-            if ($kind->children() !== null) {
+            if ($kind->childKind() !== null) {
                 $this->forgetChildren($kind, $id);
             }
 
@@ -287,8 +287,8 @@ class SunnyOutbox
         $kind->model()::query()->whereKey($localId)->update(['id' => $serverId, 'local_id' => $localId]);
         PendingWrite::query()->for($kind, $localId)->update(['record_id' => $serverId]);
 
-        if ($children = $kind->children()) {
-            [$childKind, $childKey] = $children;
+        if ($childKind = $kind->childKind()) {
+            $childKey = $kind->childKey();
             $childKind->model()::query()->where($childKey, $localId)->update([$childKey => $serverId]);
             $this->rewritePendingReference($childKind, $childKey, $localId, $serverId);
         }
@@ -298,7 +298,7 @@ class SunnyOutbox
             $this->rewritePendingReference($kind, 'parent_id', $localId, $serverId);
         }
 
-        $ownerKind = $kind->owner()[0] ?? null;
+        $ownerKind = $kind->ownerKind();
         $orderKey = $ownerKind?->orderKey();
 
         if ($orderKey !== null) {
@@ -325,9 +325,8 @@ class SunnyOutbox
     {
         $record = $kind->model()::query()->where('server', SunnyStore::server())->find($id)
             ?? $this->gone('record', 'This is no longer available.');
-        $owner = $kind->owner();
 
-        return $owner === null ? $record->team_id : $this->teamOf($owner[0], $record->{$owner[1]});
+        return $kind->ownerKind() === null ? $record->team_id : $this->teamOf($kind->ownerKind(), $record->{$kind->ownerKey()});
     }
 
     public function hasPending(): bool
@@ -417,8 +416,8 @@ class SunnyOutbox
         $model = $kind->model();
         $record = new $model(['id' => $this->nextLocalId($model), 'server' => SunnyStore::server(), 'created_at' => now()]);
 
-        if ($owner = $kind->owner()) {
-            $record->position = (int) $model::query()->where($owner[1], $payload[$owner[1]])->max('position') + 1;
+        if ($ownerKey = $kind->ownerKey()) {
+            $record->position = (int) $model::query()->where($ownerKey, $payload[$ownerKey])->max('position') + 1;
         } else {
             $record->team_id = $teamId;
         }
@@ -428,7 +427,8 @@ class SunnyOutbox
 
     private function forgetChildren(SyncedKind $kind, int $id, bool $keepSynced = false): void
     {
-        [$childKind, $childKey] = $kind->children();
+        $childKind = $kind->childKind();
+        $childKey = $kind->childKey();
         $model = $childKind->model();
         $ids = $model::query()->where($childKey, $id)->pluck('id');
 

@@ -67,7 +67,7 @@ class SunnyWrites
             return true;
         }
 
-        $creating = PendingWrite::query()->forCurrentServer()->where('resource', $kind->children()[0])->whereNull('error')->where('deletes', false)
+        $creating = PendingWrite::query()->forCurrentServer()->where('resource', $kind->childKind())->whereNull('error')->where('deletes', false)
             ->whereIn('record_id', array_filter($order, fn (int $id): bool => $id < 0))
             ->exists();
 
@@ -106,8 +106,8 @@ class SunnyWrites
         }
 
         $kind = SyncedKind::from($write->resource);
-        $owner = $kind->owner();
-        $collection = $owner !== null ? $owner[0]->value.'/'.$write->payload[$owner[1]].'/'.$owner[2] : $kind->value;
+        $ownerKey = $kind->ownerKey();
+        $collection = $ownerKey !== null ? $kind->ownerKind()->value.'/'.$write->payload[$ownerKey].'/'.$kind->ownerRelation() : $kind->value;
 
         if ($kind === SyncedKind::Items && ($write->payload['restore'] ?? false)) {
             $this->sendRestore($write, $connector, new RestoreItemRequest($team->slug, $write->record_id));
@@ -126,9 +126,9 @@ class SunnyWrites
         }
 
         $photoPath = $write->photo_path !== null && is_file($write->photo_path) ? $write->photo_path : null;
-        $payload = $owner !== null ? Arr::except($write->payload, $owner[1]) : $write->payload;
+        $payload = $ownerKey !== null ? Arr::except($write->payload, $ownerKey) : $write->payload;
         $payload = $write->isCreate() ? [...Arr::except($payload, 'step_order'), 'client_uuid' => $write->client_uuid] : $payload;
-        [$ownerKey, $ownerId] = $owner !== null ? [$owner[1], $write->payload[$owner[1]]] : ['team_id', $write->team_id];
+        [$ownerKey, $ownerId] = $ownerKey !== null ? [$ownerKey, $write->payload[$ownerKey]] : ['team_id', $write->team_id];
 
         try {
             $record = $connector->send(new SaveRecordRequest($team->slug, $collection, $payload, $write->isCreate() ? null : $write->record_id, $photoPath))->json('data');

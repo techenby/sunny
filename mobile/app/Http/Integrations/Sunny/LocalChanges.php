@@ -69,7 +69,8 @@ final class LocalChanges
     public function hasUnsent(string $model, int ...$ids): bool
     {
         $kind = SyncedKind::fromModel($model);
-        [$childKind, $childKey] = $kind->children() ?? [null, null];
+        $childKind = $kind->childKind();
+        $childKey = $kind->childKey();
 
         return collect($ids)->contains(fn (int $id): bool => $id < 0)
             || PendingWrite::query()->forCurrentServer()->whereIn('resource', $kind === SyncedKind::Checklists ? [$kind->value, 'checklist_clears', 'checklist_resets'] : [$kind->value])->whereIn('record_id', $ids)->exists()
