@@ -127,7 +127,7 @@ trait ManagesItemPhotos
     protected function arrangePhotos(Changes $changes, int $itemId): void
     {
         if ($this->photosChanged) {
-            $photos = array_values(array_filter(array_map(fn (array $photo): int|string|null => $photo['id'] ?? $photo['path'], $this->photos), fn (int|string|null $photo): bool => $photo !== null));
+            $photos = collect($this->photos)->map(fn (array $photo): int|string|null => $photo['id'] ?? $photo['path'])->whereNotNull()->values()->all();
             $changes->arrangePhotos($itemId, $photos, $this->removedPhotoIds);
         }
     }
