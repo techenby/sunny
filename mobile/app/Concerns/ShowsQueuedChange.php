@@ -65,17 +65,9 @@ trait ShowsQueuedChange
 
         [$model, $id] = $record;
 
-        if (! app(LocalChanges::class)->make(fn (Changes $changes) => $changes->discard($model, $id))->ok) {
-            return;
-        }
-
-        if ($id < 0) {
+        if ($this->change(fn (Changes $changes) => $changes->discard($model, $id), 'Unable to discard this change on this phone. Try again.')->ok && $id < 0) {
             $this->back();
-
-            return;
         }
-
-        $this->refreshLocalSyncedData();
     }
 
     /** @return array{0: class-string, 1: int}|null */
