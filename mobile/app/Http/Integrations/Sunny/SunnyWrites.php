@@ -38,7 +38,9 @@ class SunnyWrites
                 $sent = false;
 
                 foreach (PendingWrite::query()->forCurrentServer()->whereNull('error')->orderBy('id')->get() as $write) {
-                    if (($write->payload['parent_id'] ?? 0) < 0 || ($write->payload['checklist_id'] ?? 0) < 0 || ($write->payload['routine_id'] ?? 0) < 0 || ($write->payload['item_id'] ?? 0) < 0) {
+                    $kind = SyncedKind::tryFrom($write->resource);
+
+                    if ($kind !== null && collect($kind->references())->contains(fn (string $key): bool => ($write->payload[$key] ?? 0) < 0)) {
                         continue;
                     }
 
@@ -57,18 +59,15 @@ class SunnyWrites
 
     private function orderIsReady(PendingWrite $write): bool
     {
-        [$key, $childType] = match ($write->resource) {
-            'items' => ['photo_order', 'item_photos'],
-            'routines' => ['step_order', 'routine_steps'],
-            default => [null, null],
-        };
+        $kind = SyncedKind::tryFrom($write->resource);
+        $key = $kind?->orderKey();
         $order = $key !== null ? ($write->payload[$key] ?? null) : null;
 
-        if (! is_array($order) || ($key === 'step_order' && $write->isCreate())) {
+        if (! is_array($order) || ($kind === SyncedKind::Routines && $write->isCreate())) {
             return true;
         }
 
-        $creating = PendingWrite::query()->forCurrentServer()->where('resource', $childType)->whereNull('error')->where('deletes', false)
+        $creating = PendingWrite::query()->forCurrentServer()->where('resource', $kind->children()[0])->whereNull('error')->where('deletes', false)
             ->whereIn('record_id', array_filter($order, fn (int $id): bool => $id < 0))
             ->exists();
 
@@ -106,10 +105,11 @@ class SunnyWrites
             return;
         }
 
-        $owner = SunnyStore::owner($write->resource);
-        $collection = $owner !== null ? $owner[0].'/'.$write->payload[$owner[1]].'/'.$owner[2] : $write->resource;
+        $kind = SyncedKind::from($write->resource);
+        $owner = $kind->owner();
+        $collection = $owner !== null ? $owner[0]->value.'/'.$write->payload[$owner[1]].'/'.$owner[2] : $kind->value;
 
-        if ($write->resource === 'items' && ($write->payload['restore'] ?? false)) {
+        if ($kind === SyncedKind::Items && ($write->payload['restore'] ?? false)) {
             $this->sendRestore($write, $connector, new RestoreItemRequest($team->slug, $write->record_id));
 
             return;
@@ -148,23 +148,23 @@ class SunnyWrites
             return;
         }
 
-        DB::transaction(function () use ($write, $record, $photoPath): void {
+        DB::transaction(function () use ($kind, $write, $record, $photoPath): void {
             if ($write->isCreate()) {
-                $this->outbox->adoptServerId(SyncedKind::from($write->resource), $write->record_id, $record['id']);
+                $this->outbox->adoptServerId($kind, $write->record_id, $record['id']);
             }
 
-            $current = PendingWrite::query()->for($write->resource, $record['id'])->first();
+            $current = PendingWrite::query()->for($kind, $record['id'])->first();
 
             if ($current !== null && $current->version === $write->version && $write->isCreate() && isset($write->payload['step_order'])) {
                 $current->update(['payload' => Arr::only($current->payload, 'step_order'), 'client_uuid' => null]);
-                $this->store->saveRecord(SyncedKind::from($write->resource), $record);
+                $this->store->saveRecord($kind, $record);
 
                 return;
             }
 
             if ($current === null || $current->version === $write->version) {
                 $current?->delete();
-                $this->store->saveRecord(SyncedKind::from($write->resource), $record);
+                $this->store->saveRecord($kind, $record);
 
                 return;
             }
