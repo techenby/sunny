@@ -24,6 +24,10 @@ _Avoid_: failed write, rejected write, error
 The phone's ordered list of **Queued changes**.
 _Avoid_: queue, pending writes
 
+**Server-only action**:
+Something the phone can't do on its own, which changes nothing until the **Server** answers (copying or moving to another team, a share link, an invite).
+_Avoid_: online action, server call
+
 **Sync**:
 Sending the **Outbox** to the **Server** and taking back the **Server**'s latest copy of the team's data.
 _Avoid_: push, refresh, upload
