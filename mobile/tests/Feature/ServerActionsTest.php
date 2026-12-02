@@ -24,14 +24,14 @@ function serverUser(): array
 }
 
 /**
- * @param  list<bool>|null  $unsent
+ * @param  list<bool>|null  $hasUnsent
  */
-function runServerAction(?Closure $call = null, ?array $unsent = null, bool $flush = true, int &$refreshed = 0): ServerResult
+function runServerAction(?Closure $call = null, ?array $hasUnsent = null, bool $flush = true, int &$refreshed = 0): ServerResult
 {
     return app(ServerActions::class)->run(
         $call ?? fn () => app(SunnyAuth::class)->authenticatedConnector()->send(new GetUserRequest)->json('data'),
-        unsent: $unsent === null ? null : function () use (&$unsent): bool {
-            return (bool) array_shift($unsent);
+        hasUnsent: $hasUnsent === null ? null : function () use (&$hasUnsent): bool {
+            return (bool) array_shift($hasUnsent);
         },
         flush: $flush,
         refresh: function () use (&$refreshed): void {
@@ -152,7 +152,7 @@ it('sends unsent changes first and carries on once they’re through', function 
     Saloon::fake([SyncRequest::class => MockResponse::make([], 503), GetUserRequest::class => MockResponse::make(serverUser())]);
     $refreshed = 0;
 
-    expect(runServerAction(unsent: [true, false], refreshed: $refreshed)->outcome)->toBe(ServerOutcome::Ok)
+    expect(runServerAction(hasUnsent: [true, false], refreshed: $refreshed)->outcome)->toBe(ServerOutcome::Ok)
         ->and($refreshed)->toBe(1);
     Saloon::assertSent(SyncRequest::class);
 });
@@ -160,7 +160,7 @@ it('sends unsent changes first and carries on once they’re through', function 
 it('stops when unsent changes still can’t reach the server', function (): void {
     Saloon::fake([SyncRequest::class => MockResponse::make([], 503), GetUserRequest::class => MockResponse::make(serverUser())]);
 
-    expect(runServerAction(unsent: [true, true])->outcome)->toBe(ServerOutcome::Unsent);
+    expect(runServerAction(hasUnsent: [true, true])->outcome)->toBe(ServerOutcome::Unsent);
     Saloon::assertNotSent(GetUserRequest::class);
 });
 
@@ -168,7 +168,7 @@ it('says offline when unsent changes can’t be sent for lack of a connection', 
     Saloon::fake([SyncRequest::class => unreachableSunny(), GetUserRequest::class => MockResponse::make(serverUser())]);
     $refreshed = 0;
 
-    expect(runServerAction(unsent: [true, true], refreshed: $refreshed)->outcome)->toBe(ServerOutcome::Offline)
+    expect(runServerAction(hasUnsent: [true, true], refreshed: $refreshed)->outcome)->toBe(ServerOutcome::Offline)
         ->and($refreshed)->toBe(0);
     Saloon::assertNotSent(GetUserRequest::class);
 });
@@ -177,7 +177,7 @@ it('leaves unsent changes to the background sync when asked not to flush', funct
     Saloon::fake([GetUserRequest::class => MockResponse::make(serverUser())]);
     $refreshed = 0;
 
-    expect(runServerAction(unsent: [true], flush: false, refreshed: $refreshed)->outcome)->toBe(ServerOutcome::Unsent)
+    expect(runServerAction(hasUnsent: [true], flush: false, refreshed: $refreshed)->outcome)->toBe(ServerOutcome::Unsent)
         ->and($refreshed)->toBe(0);
     Saloon::assertNothingSent();
 });

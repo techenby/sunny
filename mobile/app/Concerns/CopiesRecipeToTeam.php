@@ -89,7 +89,7 @@ trait CopiesRecipeToTeam
 
         $result = $this->callServer(
             fn () => app(CopyRecipeToTeam::class)->handle($from, $recipe['id'], $to, $this->copyUuids[$to->id]),
-            unsent: fn (): bool => $recipe['id'] < 0 || $this->queuedChange !== null,
+            hasUnsent: fn (): bool => $recipe['id'] < 0 || $this->queuedChange !== null,
             flush: false,
         );
 

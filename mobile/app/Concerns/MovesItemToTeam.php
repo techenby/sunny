@@ -97,7 +97,7 @@ trait MovesItemToTeam
         $parent = $this->parent;
         $result = $this->callServer(
             fn () => app(MoveItemToTeam::class)->handle($from, $item['id'], $to),
-            unsent: fn (): bool => $this->item === null || $this->hasUnsentChangesWithin($this->item['id']),
+            hasUnsent: fn (): bool => $this->item === null || $this->hasUnsentChangesWithin($this->item['id']),
         );
 
         $moved = $result->is(ServerOutcome::Ok) || ($result->status() === 404 && $this->arrivedInTeam($item['id'], $to->id));

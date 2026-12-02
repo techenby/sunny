@@ -10,11 +10,11 @@ trait CallsTheServer
 {
     /**
      * @param  Closure(): mixed  $call
-     * @param  (Closure(): bool)|null  $unsent
+     * @param  (Closure(): bool)|null  $hasUnsent
      */
-    protected function callServer(Closure $call, ?Closure $unsent = null, bool $flush = true): ServerResult
+    protected function callServer(Closure $call, ?Closure $hasUnsent = null, bool $flush = true): ServerResult
     {
-        $result = app(ServerActions::class)->run($call, $unsent, $flush, $this->refreshLocalSyncedData(...));
+        $result = app(ServerActions::class)->run($call, $hasUnsent, $flush, $this->refreshLocalSyncedData(...));
 
         match ($result->redirectTo) {
             null => null,

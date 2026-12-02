@@ -22,12 +22,12 @@ class ServerActions
 
     /**
      * @param  Closure(): mixed  $call
-     * @param  (Closure(): bool)|null  $unsent
+     * @param  (Closure(): bool)|null  $hasUnsent
      * @param  (Closure(): void)|null  $refresh
      */
-    public function run(Closure $call, ?Closure $unsent = null, bool $flush = true, ?Closure $refresh = null): ServerResult
+    public function run(Closure $call, ?Closure $hasUnsent = null, bool $flush = true, ?Closure $refresh = null): ServerResult
     {
-        if ($unsent !== null && $unsent()) {
+        if ($hasUnsent !== null && $hasUnsent()) {
             if (! $flush) {
                 $this->sync->dispatch();
 
@@ -43,7 +43,7 @@ class ServerActions
 
             $refresh?->__invoke();
 
-            if ($unsent()) {
+            if ($hasUnsent()) {
                 return new ServerResult(ServerOutcome::Unsent);
             }
         }

@@ -104,7 +104,7 @@ trait SharesRecipe
 
         $result = $this->callServer(
             fn () => app(ShareRecipe::class)->handle($team, $recipe['id'], $shared),
-            unsent: fn (): bool => $recipe['id'] < 0,
+            hasUnsent: fn (): bool => $recipe['id'] < 0,
             flush: false,
         );
 
