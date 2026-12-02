@@ -322,7 +322,7 @@ class ScanInventory extends Component
 
         try {
             $refused = null;
-            $saved = app(LocalChanges::class)->make(function () use (&$refused): array {
+            $saved = $this->change(function () use (&$refused): array {
                 $added = [];
 
                 foreach (array_reverse($this->candidates, preserve_keys: true) as $index => $candidate) {
@@ -345,9 +345,7 @@ class ScanInventory extends Component
                 return $added;
             });
 
-            if (! $saved->ok) {
-                $this->error = 'Unable to save on this phone. Try again.';
-            } else {
+            if ($saved->ok) {
                 foreach ($saved->value as $index) {
                     ScanDraft::forgetPhoto($this->candidates[$index]['photoPath']);
                     unset($this->candidates[$index]);

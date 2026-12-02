@@ -3,10 +3,10 @@
 namespace App\NativeComponents;
 
 use App\Concerns\ChecksSunnySync;
+use App\Concerns\MakesLocalChanges;
 use App\Concerns\ShowsCalendarEvents;
 use App\Enums\TimeOfDay;
 use App\Http\Integrations\Sunny\Changes;
-use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySync;
 use App\Http\Integrations\Sunny\SunnyTeam;
@@ -15,7 +15,6 @@ use App\Models\Routine;
 use App\Models\RoutineOccurrence;
 use App\Models\RoutineOccurrenceStep;
 use App\Support\CalendarAgenda;
-use App\Support\Toast;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\View\View;
@@ -29,6 +28,7 @@ use Saloon\Exceptions\Request\FatalRequestException;
 class Today extends Component
 {
     use ChecksSunnySync;
+    use MakesLocalChanges;
     use ShowsCalendarEvents;
 
     public string $date = '';
@@ -217,15 +217,9 @@ class Today extends Component
             return;
         }
 
-        $outcome = app(LocalChanges::class)->make(fn (Changes $changes) => $changes->tickStep($id, ! $step['completed']));
-
-        if ($outcome->ok) {
+        if ($this->change(fn (Changes $changes) => $changes->tickStep($id, ! $step['completed']), toast: true)->ok) {
             $this->justTicked = $step['completed'] ? null : $id;
-        } else {
-            Toast::error($outcome->message ?? 'Unable to save on this phone. Try again.');
         }
-
-        unset($this->routines);
     }
 
     #[On('sunny-sync-complete')]

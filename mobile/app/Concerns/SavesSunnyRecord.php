@@ -3,7 +3,6 @@
 namespace App\Concerns;
 
 use App\Http\Integrations\Sunny\Changes;
-use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Models\Checklist;
@@ -14,6 +13,8 @@ use Native\Mobile\Attributes\Computed;
 
 trait SavesSunnyRecord
 {
+    use MakesLocalChanges;
+
     public bool $saving = false;
 
     public ?int $savedId = null;
@@ -48,7 +49,7 @@ trait SavesSunnyRecord
             return;
         }
         $this->saving = true;
-        $saved = app(LocalChanges::class)->make(function (Changes $changes) use ($model, $fields, $id, $alongside, $photoPath): int {
+        $saved = $this->change(function (Changes $changes) use ($model, $fields, $id, $alongside, $photoPath): int {
             $savedId = $changes->save($model, $fields, $id, $this->teamId, $photoPath);
             $alongside?->__invoke($changes, $savedId);
 
@@ -57,8 +58,6 @@ trait SavesSunnyRecord
         $this->saving = false;
 
         if (! $saved->ok) {
-            $this->error = $saved->message ?? 'Unable to save on this phone. Try again.';
-
             return;
         }
 
