@@ -10,13 +10,15 @@ use Closure;
 
 trait MakesLocalChanges
 {
+    protected const string SAVE_FAILURE = 'Unable to save on this phone. Try again.';
+
     /**
      * @template T
      *
      * @param  Closure(Changes): T  $change
      * @return Outcome<T>
      */
-    protected function change(Closure $change, string $failure = 'Unable to save on this phone. Try again.', bool $toast = false): Outcome
+    protected function change(Closure $change, string $failure = self::SAVE_FAILURE, bool $toast = false): Outcome
     {
         $outcome = app(LocalChanges::class)->make($change);
         $problem = $outcome->ok ? '' : $outcome->message ?? $failure;

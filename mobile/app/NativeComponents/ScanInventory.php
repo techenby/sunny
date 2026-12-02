@@ -352,7 +352,7 @@ class ScanInventory extends Component
                 }
 
                 if ($refused !== null) {
-                    $this->candidates[$refused[0]]['error'] = $refused[1] ?? 'Unable to save on this phone. Try again.';
+                    $this->candidates[$refused[0]]['error'] = $refused[1] ?? self::SAVE_FAILURE;
                     $this->error = 'Some things weren’t added. Fix the one marked below and try again.';
                 }
             }
