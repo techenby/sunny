@@ -22,7 +22,7 @@ trait CallsTheServer
         match ($result->redirectTo) {
             null => null,
             '/' => $this->replaceStack('/'),
-            default => $this->replace($result->redirectTo),
+            '/verify-email' => $this->openEmailVerification(),
         };
 
         return $result;

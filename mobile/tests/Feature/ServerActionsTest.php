@@ -7,7 +7,6 @@ use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\ServerResult;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Native\Mobile\Testing\Native;
 use Saloon\Http\Faking\MockResponse;
@@ -91,11 +90,9 @@ it('ends the session and points to the start without a saved login', function ()
 });
 
 it('points to email verification when the server asks for it', function (): void {
-    DB::table('sunny_accounts')->updateOrInsert(['server' => SunnyStore::server()], ['user_id' => 7, 'name' => 'Andy', 'email' => 'andy@example.com', 'email_verified_at' => now()]);
     Saloon::fake([GetUserRequest::class => MockResponse::make(['email_verification_required' => true], 423)]);
 
     expect(runServerAction())->outcome->toBe(ServerOutcome::Redirected)->redirectTo->toBe('/verify-email')
-        ->and(app(SunnyStore::class)->needsEmailVerification())->toBeTrue()
         ->and(app(SunnyStore::class)->lastSyncedAt())->not->toBeNull();
 });
 

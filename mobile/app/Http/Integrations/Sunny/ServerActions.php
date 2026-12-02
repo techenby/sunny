@@ -17,7 +17,6 @@ class ServerActions
 {
     public function __construct(
         private readonly SunnySyncCoordinator $sync,
-        private readonly SunnyStore $store,
     ) {}
 
     /**
@@ -57,8 +56,6 @@ class ServerActions
         } catch (FatalRequestException) {
             return new ServerResult(ServerOutcome::Offline);
         } catch (EmailVerificationRequired) {
-            $this->store->requireEmailVerification();
-
             return new ServerResult(ServerOutcome::Redirected, redirectTo: '/verify-email');
         } catch (RequestException $exception) {
             return $exception->getResponse()->status() === 401
