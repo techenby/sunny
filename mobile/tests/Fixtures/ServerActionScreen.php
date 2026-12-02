@@ -7,6 +7,7 @@ use App\Http\Integrations\Sunny\Requests\GetUserRequest;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\NativeComponents\Component;
 use Illuminate\View\View;
+use UnexpectedValueException;
 
 class ServerActionScreen extends Component
 {
@@ -28,7 +29,7 @@ class ServerActionScreen extends Component
     public function run(): void
     {
         $result = $this->callServer(
-            fn () => app(SunnyAuth::class)->authenticatedConnector()->send(new GetUserRequest)->json('data'),
+            fn () => app(SunnyAuth::class)->authenticatedConnector()->send(new GetUserRequest)->json('data') ?? throw new UnexpectedValueException,
             unsent: $this->unsent === null ? null : fn (): bool => (bool) array_shift($this->unsent),
             flush: $this->flush,
         );

@@ -77,6 +77,6 @@ trait CallsTheServer
             return new ServerResult(ServerOutcome::Locked);
         }
 
-        return new ServerResult($value === null ? ServerOutcome::Unconfirmed : ServerOutcome::Ok, $value);
+        return new ServerResult(ServerOutcome::Ok, $value);
     }
 }

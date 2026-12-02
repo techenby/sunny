@@ -6,6 +6,7 @@ use App\Http\Integrations\Sunny\Requests\ShareRecipeRequest;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Models\Team;
+use UnexpectedValueException;
 
 class ShareRecipe
 {
@@ -15,9 +16,9 @@ class ShareRecipe
     ) {}
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    public function handle(Team $team, int $recipeId, bool $shared): ?array
+    public function handle(Team $team, int $recipeId, bool $shared): array
     {
         $record = $this->auth->authenticatedConnector()
             ->send(new ShareRecipeRequest($team->slug, $recipeId, $shared))
@@ -25,7 +26,7 @@ class ShareRecipe
 
         if (! is_array($record) || ($record['id'] ?? null) !== $recipeId || ($record['team_id'] ?? null) !== $team->id
             || ($shared && ! is_string($record['share_url'] ?? null))) {
-            return null;
+            throw new UnexpectedValueException('The server didn’t confirm the change.');
         }
 
         $this->store->saveRecord('recipes', $record);

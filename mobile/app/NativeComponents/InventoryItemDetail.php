@@ -257,7 +257,7 @@ class InventoryItemDetail extends Component
         }
 
         $result = $this->callServer(
-            fn () => app(DuplicateItem::class)->handle($team, $this->item['id'], $this->copies, $this->copiesClientUuid ?: null) ?: null,
+            fn () => app(DuplicateItem::class)->handle($team, $this->item['id'], $this->copies, $this->copiesClientUuid ?: null),
             unsent: fn (): bool => $this->item === null || $this->hasUnsentChanges(),
         );
 
