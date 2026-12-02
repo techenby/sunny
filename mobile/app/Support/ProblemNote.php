@@ -2,29 +2,39 @@
 
 namespace App\Support;
 
-final class ProblemNote
+use App\Http\Integrations\Sunny\ServerOutcome;
+use App\Http\Integrations\Sunny\ServerResult;
+
+final readonly class ProblemNote
 {
-    /**
-     * @return array{kind: 'offline', title: string, message: string}
-     */
-    public static function offline(?string $extra = null): array
+    public function __construct(
+        public string $kind,
+        public string $title,
+        public string $message,
+    ) {}
+
+    public static function offline(?string $extra = null): self
     {
-        return ['kind' => 'offline', 'title' => Offline::TITLE, 'message' => Offline::ADVICE.($extra === null ? '' : ' '.$extra)];
+        return new self('offline', Offline::TITLE, Offline::ADVICE.($extra === null ? '' : ' '.$extra));
     }
 
-    /**
-     * @return array{kind: 'unsent', title: string, message: string}
-     */
-    public static function unsent(string $title, string $message): array
+    public static function unsent(string $title, string $message): self
     {
-        return ['kind' => 'unsent', 'title' => $title, 'message' => $message];
+        return new self('unsent', $title, $message);
     }
 
-    /**
-     * @return array{kind: 'failed', title: string, message: string}
-     */
-    public static function failed(string $title, string $message): array
+    public static function failed(string $title, string $message): self
     {
-        return ['kind' => 'failed', 'title' => $title, 'message' => $message];
+        return new self('failed', $title, $message);
+    }
+
+    public static function from(ServerResult $result, self $failed, ?self $unsent = null, ?self $offline = null): ?self
+    {
+        return match ($result->outcome) {
+            ServerOutcome::Ok, ServerOutcome::Redirected => null,
+            ServerOutcome::Offline => $offline ?? self::offline(),
+            ServerOutcome::Unsent => $unsent ?? $failed,
+            default => $failed,
+        };
     }
 }

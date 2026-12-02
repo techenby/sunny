@@ -55,8 +55,7 @@ class InventoryItemDetail extends Component
 
     public string $copiesClientUuid = '';
 
-    /** @var array{kind: string, title: string, message: string}|null */
-    public ?array $copiesNote = null;
+    public ?ProblemNote $copiesNote = null;
 
     public function mount(): void
     {
@@ -264,17 +263,16 @@ class InventoryItemDetail extends Component
         if (! $result->is(ServerOutcome::Ok)) {
             $this->syncIfTheServerDisagreed($result);
 
-            $this->copiesNote = match ($result->outcome) {
-                ServerOutcome::Redirected => null,
-                ServerOutcome::Offline => ProblemNote::offline(),
-                ServerOutcome::Unsent => ProblemNote::unsent('Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first. Nothing’s been copied yet.'),
-                default => self::copiesFailure($result->message('The server couldn’t make copies right now.', [
+            $this->copiesNote = ProblemNote::from(
+                $result,
+                failed: self::copiesFailure($result->message('The server couldn’t make copies right now.', [
                     403 => 'You no longer have permission to add things to this team.',
                     404 => $this->item['name'].' is no longer on the server.',
                     422 => $result->firstError() ?? 'The server couldn’t make copies.',
                     429 => 'Too many attempts. Please wait before trying again.',
                 ], unconfirmed: 'The server didn’t confirm the copies.')),
-            };
+                unsent: ProblemNote::unsent('Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first. Nothing’s been copied yet.'),
+            );
 
             return;
         }
@@ -313,10 +311,7 @@ class InventoryItemDetail extends Component
         };
     }
 
-    /**
-     * @return array{kind: string, title: string, message: string}
-     */
-    private static function copiesFailure(string $message): array
+    private static function copiesFailure(string $message): ProblemNote
     {
         return ProblemNote::failed('Couldn’t make copies', $message.' Nothing’s been copied yet.');
     }

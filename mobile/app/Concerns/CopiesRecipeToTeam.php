@@ -20,8 +20,7 @@ trait CopiesRecipeToTeam
 
     public ?int $copyTeamId = null;
 
-    /** @var array{kind: string, title: string, message: string}|null */
-    public ?array $copyNote = null;
+    public ?ProblemNote $copyNote = null;
 
     /** @var array<int, string> */
     public array $copyUuids = [];
@@ -103,23 +102,19 @@ trait CopiesRecipeToTeam
 
         $this->syncIfTheServerDisagreed($result);
 
-        $this->copyNote = match ($result->outcome) {
-            ServerOutcome::Redirected => null,
-            ServerOutcome::Offline => ProblemNote::offline(),
-            ServerOutcome::Unsent => ProblemNote::unsent('Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first. Nothing’s been copied yet.'),
-            default => self::copyFailure($result->message('The server couldn’t copy it right now.', [
+        $this->copyNote = ProblemNote::from(
+            $result,
+            failed: self::copyFailure($result->message('The server couldn’t copy it right now.', [
                 403 => 'You no longer have permission to copy this recipe.',
                 404 => $recipe['name'].' is no longer on the server.',
                 422 => $teams[$to->id].' isn’t one of your teams anymore.',
                 429 => 'Too many attempts. Please wait before trying again.',
             ], unconfirmed: 'The server didn’t confirm the copy.')),
-        };
+            unsent: ProblemNote::unsent('Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first. Nothing’s been copied yet.'),
+        );
     }
 
-    /**
-     * @return array{kind: string, title: string, message: string}
-     */
-    private static function copyFailure(string $message): array
+    private static function copyFailure(string $message): ProblemNote
     {
         return ProblemNote::failed('Couldn’t copy', $message.' Nothing’s been copied yet.');
     }

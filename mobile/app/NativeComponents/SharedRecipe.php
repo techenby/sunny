@@ -32,8 +32,7 @@ class SharedRecipe extends Component
     /** @var array<string, mixed>|null */
     public ?array $recipe = null;
 
-    /** @var array{kind: string, title: string, message: string}|null */
-    public ?array $saveNote = null;
+    public ?ProblemNote $saveNote = null;
 
     public ?string $saveUuid = null;
 
@@ -163,15 +162,11 @@ class SharedRecipe extends Component
             return;
         }
 
-        $this->saveNote = match ($result->outcome) {
-            ServerOutcome::Redirected => null,
-            ServerOutcome::Offline => ProblemNote::offline(),
-            default => self::saveFailure($result->message('The server couldn’t save it right now.', [
-                403 => 'You can’t add recipes to '.$this->teamName().'.',
-                422 => $this->teamName().' isn’t one of your teams anymore.',
-                429 => 'Too many attempts. Please wait before trying again.',
-            ], unconfirmed: 'The server didn’t confirm the save.')),
-        };
+        $this->saveNote = ProblemNote::from($result, failed: self::saveFailure($result->message('The server couldn’t save it right now.', [
+            403 => 'You can’t add recipes to '.$this->teamName().'.',
+            422 => $this->teamName().' isn’t one of your teams anymore.',
+            429 => 'Too many attempts. Please wait before trying again.',
+        ], unconfirmed: 'The server didn’t confirm the save.')));
     }
 
     public function openSaved(): void
@@ -196,10 +191,7 @@ class SharedRecipe extends Component
         $this->recipe = $result['status'] === 'found' ? ($result['recipe'] ?? null) : null;
     }
 
-    /**
-     * @return array{kind: string, title: string, message: string}
-     */
-    private static function saveFailure(string $message): array
+    private static function saveFailure(string $message): ProblemNote
     {
         return ProblemNote::failed('Couldn’t save', $message.' Nothing’s been saved yet.');
     }

@@ -18,8 +18,7 @@ trait SharesRecipe
 
     public bool $showShare = false;
 
-    /** @var array{kind: string, title: string, message: string}|null */
-    public ?array $shareNote = null;
+    public ?ProblemNote $shareNote = null;
 
     public bool $shareTurningOff = false;
 
@@ -115,22 +114,19 @@ trait SharesRecipe
             return;
         }
 
-        $this->shareNote = match ($result->outcome) {
-            ServerOutcome::Redirected => null,
-            ServerOutcome::Offline => ProblemNote::offline($this->shareAfterwards()),
-            ServerOutcome::Unsent => ProblemNote::unsent('Still sending this recipe', 'It needs to reach the server before it can have a link. '.$this->shareAfterwards()),
-            default => $this->shareFailure($result->message('The server couldn’t change the link right now.', [
+        $this->shareNote = ProblemNote::from(
+            $result,
+            failed: $this->shareFailure($result->message('The server couldn’t change the link right now.', [
                 403 => 'You no longer have permission to share this recipe.',
                 404 => $recipe['name'].' is no longer on the server.',
                 429 => 'Too many attempts. Please wait before trying again.',
             ], unconfirmed: 'The server didn’t confirm the change.')),
-        };
+            unsent: ProblemNote::unsent('Still sending this recipe', 'It needs to reach the server before it can have a link. '.$this->shareAfterwards()),
+            offline: ProblemNote::offline($this->shareAfterwards()),
+        );
     }
 
-    /**
-     * @return array{kind: string, title: string, message: string}
-     */
-    protected function shareFailure(string $message): array
+    protected function shareFailure(string $message): ProblemNote
     {
         return ProblemNote::failed($this->shareTurningOff ? 'Couldn’t turn off the link' : 'Couldn’t turn on the link', $message.' '.$this->shareAfterwards());
     }

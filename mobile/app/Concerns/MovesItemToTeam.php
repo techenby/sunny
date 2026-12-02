@@ -32,8 +32,7 @@ trait MovesItemToTeam
 
     public ?int $teamMoveTeamId = null;
 
-    /** @var array{kind: string, title: string, message: string}|null */
-    public ?array $teamMoveNote = null;
+    public ?ProblemNote $teamMoveNote = null;
 
     /**
      * @return array<int, string>
@@ -107,17 +106,16 @@ trait MovesItemToTeam
                 $this->syncIfTheServerDisagreed($result);
             }
 
-            $this->teamMoveNote = match ($result->outcome) {
-                ServerOutcome::Redirected => null,
-                ServerOutcome::Offline => ProblemNote::offline(),
-                ServerOutcome::Unsent => ProblemNote::unsent('Still sending your changes', 'The server moves what it has, so your latest changes need to reach it first. Nothing’s been moved yet.'),
-                default => self::teamMoveFailure($result->message('The server couldn’t move it right now.', [
+            $this->teamMoveNote = ProblemNote::from(
+                $result,
+                failed: self::teamMoveFailure($result->message('The server couldn’t move it right now.', [
                     403 => 'You no longer have permission to move things in '.($this->teamName() ?? 'this team').'.',
                     404 => $item['name'].' isn’t in '.($this->teamName() ?? 'this team').' on the server anymore.',
                     422 => $teams[$to->id].' isn’t one of your teams anymore.',
                     429 => 'Too many attempts. Please wait before trying again.',
                 ], unconfirmed: 'The server didn’t confirm the move.')),
-            };
+                unsent: ProblemNote::unsent('Still sending your changes', 'The server moves what it has, so your latest changes need to reach it first. Nothing’s been moved yet.'),
+            );
 
             return;
         }
@@ -204,10 +202,7 @@ trait MovesItemToTeam
         return Item::query()->forCurrentServer()->whereKey($itemId)->value('team_id') === $teamId;
     }
 
-    /**
-     * @return array{kind: string, title: string, message: string}
-     */
-    private static function teamMoveFailure(string $message): array
+    private static function teamMoveFailure(string $message): ProblemNote
     {
         return ProblemNote::failed('Couldn’t move it', $message.' Nothing’s been moved yet.');
     }
