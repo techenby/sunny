@@ -15,6 +15,7 @@ use App\Models\Recipe;
 use App\Models\Routine;
 use App\Models\RoutineOccurrenceStep;
 use App\Models\RoutineStep;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
 use Native\Mobile\AsyncTask;
 use Native\Mobile\Testing\FakeAsyncTask;
@@ -291,4 +292,16 @@ it('keeps what worked when a change made inside another fails, and syncs once at
         ->and(Item::find(8)->name)->toBe('Hammer')
         ->and(Item::find(9)->parent_id)->toBe(7)
         ->and(localChangeSyncs($this->async))->toBe(1);
+});
+
+it('keeps a change and reports it when the sync can’t be started', function (): void {
+    Exceptions::fake();
+    Cache::shouldReceive('add')->andThrow(new RuntimeException('Cache is unavailable'));
+
+    $outcome = $this->changes->make(fn (Changes $changes): int => $changes->save(Item::class, ['name' => 'Hammer'], 8));
+
+    expect($outcome->ok)->toBeTrue()
+        ->and(Item::find(8)->name)->toBe('Hammer')
+        ->and($this->changes->queued(Item::class, 8))->toBe(['error' => null]);
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'Cache is unavailable');
 });

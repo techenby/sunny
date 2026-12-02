@@ -39,7 +39,7 @@ final class LocalChanges
         }
 
         if (self::$depth === 0) {
-            app(SunnySyncCoordinator::class)->dispatch();
+            rescue(fn () => app(SunnySyncCoordinator::class)->dispatch());
         }
 
         return Outcome::ok($value);
