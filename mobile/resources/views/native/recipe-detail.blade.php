@@ -302,27 +302,19 @@
                         </column>
                     </column>
 
-                    @if ($copyProblem !== null)
-                        @php($note = $this->copyNote())
-                        <x-ui.note
-                            ref="recipe-copy-problem"
-                            :tone="match ($copyProblem) { 'offline' => 'offline', 'unsent' => 'info', default => 'error' }"
-                            :ios="$copyProblem === 'offline' ? Ios::WifiSlash : Ios::ExclamationmarkCircle"
-                            :android="$copyProblem === 'offline' ? Android::WifiOff : Android::ErrorOutline"
-                            :title="$note['title']"
-                            :message="$note['message']"
-                        />
+                    @if ($copyNote !== null)
+                        <x-ui.problem-note ref="recipe-copy-problem" :note="$copyNote" />
                     @endif
 
                 </column>
 
                 <x-ui.sheet-confirm
                     ref="recipe-copy-submit"
-                    :ios="$copyProblem === null ? Ios::SquareOnSquare : Ios::ArrowClockwise"
-                    :android="$copyProblem === null ? Android::FileCopy : Android::Refresh"
+                    :ios="$copyNote === null ? Ios::SquareOnSquare : Ios::ArrowClockwise"
+                    :android="$copyNote === null ? Android::FileCopy : Android::Refresh"
                     tap="copyToTeam"
                 >
-                    {{ $copyProblem === null ? 'Copy to '.($copyTeams[$copyTeamId] ?? 'another team') : 'Try again' }}
+                    {{ $copyNote === null ? 'Copy to '.($copyTeams[$copyTeamId] ?? 'another team') : 'Try again' }}
                 </x-ui.sheet-confirm>
             </column>
         @endif

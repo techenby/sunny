@@ -106,7 +106,7 @@ it('copies nothing while offline and retries with the same uuid', function (): v
 
     $screen->tap('recipe-copy-submit')
         ->assertSet('showCopy', false)
-        ->assertSet('copyProblem', null)
+        ->assertSet('copyNote', null)
         ->assertToastShown(fn (array $params): bool => $params['message'] === 'Copied to Grandma’s House');
 
     expect($uuids)->toHaveCount(2)

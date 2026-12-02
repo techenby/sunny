@@ -21,4 +21,6 @@ abstract class Component extends NativeComponent
         app(SunnyStore::class)->requireEmailVerification();
         $this->replace('/verify-email');
     }
+
+    protected function refreshLocalSyncedData(): void {}
 }
