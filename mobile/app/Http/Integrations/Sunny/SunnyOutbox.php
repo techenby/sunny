@@ -261,7 +261,7 @@ class SunnyOutbox
         DB::transaction(function () use ($kind, $id): void {
             PendingWrite::query()->for($kind, $id)->delete();
 
-            if ($id >= 0) {
+            if ($id >= 0 || is_string($kind)) {
                 return;
             }
 

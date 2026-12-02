@@ -243,6 +243,19 @@ it('unchecks a list, and takes the uncheck back by ticking the items again befor
         ->and($sent)->toBe([['PATCH', '/teams/family/checklists/1/items/2', ['completed' => true]]]);
 });
 
+it('ticks the items again when an uncheck is taken back on a list the server hasn’t created yet', function (): void {
+    $list = $this->changes->make(fn (Changes $changes): int => $changes->save(Checklist::class, ['name' => 'Packing', 'type' => 'todo'], teamId: 1))->value;
+    $socks = $this->changes->make(fn (Changes $changes): int => $changes->save(ChecklistItem::class, ['checklist_id' => $list, 'name' => 'Socks'], teamId: 1))->value;
+    $this->changes->make(fn (Changes $changes): int => $changes->save(ChecklistItem::class, ['completed' => true], $socks));
+    $this->changes->make(fn (Changes $changes) => $changes->uncheckAll($list));
+
+    $recheck = $this->changes->make(fn (Changes $changes) => $changes->recheck($list, [$socks]));
+
+    expect($list)->toBeLessThan(0)
+        ->and($recheck->ok)->toBeTrue()
+        ->and(ChecklistItem::find($socks)->completed_at)->not->toBeNull();
+});
+
 it('restores a deleted thing and deletes it forever', function (): void {
     $this->changes->make(fn (Changes $changes) => $changes->delete(Item::class, 10));
 
