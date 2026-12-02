@@ -18,7 +18,6 @@ use App\Models\ScanDraft;
 use App\Models\Team;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -241,103 +240,6 @@ class SunnyStore
     public function requireEmailVerification(): void
     {
         DB::table('sunny_accounts')->where('server', self::server())->update(['email_verified_at' => null]);
-    }
-
-    /**
-     * The fields the forms edit, which a queued save writes straight onto the local record.
-     *
-     * @return list<string>
-     */
-    public static function editableFields(string $type): array
-    {
-        return match ($type) {
-            'recipes' => ['parent_id', 'name', 'source', 'servings', 'prep_time', 'cook_time', 'total_time', 'description', 'ingredients', 'instructions', 'notes', 'nutrition', 'tags'],
-            'items' => ['parent_id', 'type', 'name', 'metadata'],
-            'checklists' => ['type', 'name', 'user_id'],
-            'item_photos' => ['item_id'],
-            'checklist_items' => ['checklist_id', 'name', 'url'],
-            'routines' => ['name', 'time_of_day', 'frequency', 'weekdays', 'day_of_month', 'starts_on', 'is_active', 'user_id'],
-            'routine_steps' => ['routine_id', 'name'],
-        };
-    }
-
-    /** @return list<string> */
-    public static function storedFields(string $type): array
-    {
-        return match ($type) {
-            'recipes' => ['team_id', ...self::editableFields($type), 'photo_url', 'thumb_url', 'share_url', 'created_at', 'updated_at'],
-            'items' => ['team_id', ...self::editableFields($type), 'photo_url', 'thumb_url', 'created_at', 'updated_at', 'deleted_at'],
-            'item_photos' => [...self::editableFields($type), 'url', 'thumb_url', 'position', 'created_at', 'updated_at'],
-            'checklists' => ['team_id', ...self::editableFields($type), 'created_at', 'updated_at'],
-            'checklist_items' => [...self::editableFields($type), 'position', 'completed_at', 'completed_by', 'created_at', 'updated_at'],
-            'routines' => ['team_id', ...self::editableFields($type), 'created_at', 'updated_at'],
-            'routine_steps' => [...self::editableFields($type), 'position', 'created_at', 'updated_at'],
-        };
-    }
-
-    /** @return class-string<Recipe|Item|ItemPhoto|Checklist|ChecklistItem|Routine|RoutineStep> */
-    public static function model(string $type): string
-    {
-        return match ($type) {
-            'recipes' => Recipe::class,
-            'items' => Item::class,
-            'item_photos' => ItemPhoto::class,
-            'checklists' => Checklist::class,
-            'checklist_items' => ChecklistItem::class,
-            'routines' => Routine::class,
-            'routine_steps' => RoutineStep::class,
-        };
-    }
-
-    /** @param class-string<Recipe|Item|ItemPhoto|Checklist|ChecklistItem|Routine|RoutineStep> $model */
-    public static function type(string $model): string
-    {
-        return match ($model) {
-            Recipe::class => 'recipes',
-            Item::class => 'items',
-            ItemPhoto::class => 'item_photos',
-            Checklist::class => 'checklists',
-            ChecklistItem::class => 'checklist_items',
-            Routine::class => 'routines',
-            RoutineStep::class => 'routine_steps',
-        };
-    }
-
-    /** @return array{0: string, 1: string, 2: string}|null */
-    public static function owner(string $type): ?array
-    {
-        return match ($type) {
-            'item_photos' => ['items', 'item_id', 'photos'],
-            'checklist_items' => ['checklists', 'checklist_id', 'items'],
-            'routine_steps' => ['routines', 'routine_id', 'steps'],
-            default => null,
-        };
-    }
-
-    /** @return array{0: string, 1: string}|null */
-    public static function children(string $type): ?array
-    {
-        return match ($type) {
-            'items' => ['item_photos', 'item_id'],
-            'checklists' => ['checklist_items', 'checklist_id'],
-            'routines' => ['routine_steps', 'routine_id'],
-            default => null,
-        };
-    }
-
-    public static function stored(string $type): Builder
-    {
-        return self::model($type)::query()->withoutGlobalScope(SoftDeletingScope::class);
-    }
-
-    public static function inTeam(string $type, int $teamId): Builder
-    {
-        $query = self::model($type)::query()->where('server', self::server());
-        $owner = self::owner($type);
-
-        return $owner !== null
-            ? $query->whereIn($owner[1], self::inTeam($owner[0], $teamId)->select('id'))
-            : $query->where('team_id', $teamId);
     }
 
     public static function server(): string
