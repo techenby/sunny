@@ -71,7 +71,7 @@ class Account extends Component implements HidesTabBar
         $result = $this->callServer(fn () => app(SunnyAccount::class)->update($this->name, $this->email));
         $this->saving = false;
 
-        if (! $result->ok()) {
+        if (! $result->is(ServerOutcome::Ok)) {
             $this->failed($result, 'save', 'The server couldn’t save your changes right now.');
 
             return;
@@ -93,7 +93,7 @@ class Account extends Component implements HidesTabBar
 
         $result = $this->callServer(fn () => app(SunnyAccount::class)->sendVerificationEmail());
 
-        if (! $result->ok()) {
+        if (! $result->is(ServerOutcome::Ok)) {
             $this->failed($result, 'verification', 'The server couldn’t send the email right now.');
 
             return;

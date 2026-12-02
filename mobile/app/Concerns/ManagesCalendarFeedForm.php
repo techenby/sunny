@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyCalendar;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
@@ -84,7 +85,7 @@ trait ManagesCalendarFeedForm
         $result = $this->callServer(fn () => app(SunnyCalendar::class)->saveFeed($team, $payload, $id));
         $this->saving = false;
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             $this->back();
         } else {
             $this->error = $this->feedFailureMessage($result, 'save it') ?? '';

@@ -49,7 +49,7 @@ class ChangePassword extends Component implements HidesTabBar
         $result = $this->callServer(fn () => app(SunnyAccount::class)->updatePassword($this->currentPassword, $this->password, $this->passwordConfirmation));
         $this->saving = false;
 
-        if (! $result->ok()) {
+        if (! $result->is(ServerOutcome::Ok)) {
             $this->failed($result);
 
             return;

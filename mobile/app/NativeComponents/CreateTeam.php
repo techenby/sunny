@@ -43,7 +43,7 @@ class CreateTeam extends Component implements HidesTabBar
         $result = $this->callServer(fn () => app(SunnyTeams::class)->create($name));
         $this->creating = false;
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             Toast::success('Created '.$name);
             $this->replace('/preferences/team');
         } elseif ($result->is(ServerOutcome::Offline)) {

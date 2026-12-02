@@ -4,6 +4,7 @@ namespace App\NativeComponents;
 
 use App\Concerns\ChecksSunnySync;
 use App\Concerns\DescribesCalendarFeedFailures;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyCalendar;
 use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Http\Integrations\Sunny\SunnyTokenStore;
@@ -159,7 +160,7 @@ class CalendarFeeds extends Component
 
         $result = $this->callServer(fn () => app(SunnyCalendar::class)->deleteFeed($team, $this->removingId));
 
-        if (! $result->ok()) {
+        if (! $result->is(ServerOutcome::Ok)) {
             if (($message = $this->feedFailureMessage($result, 'remove it')) !== null) {
                 Toast::error($message);
             }

@@ -98,7 +98,7 @@ class VerifyEmail extends Component
         $result = $this->callServer(fn () => app(SunnyAccount::class)->refresh());
         $this->checking = false;
 
-        if (! $result->ok()) {
+        if (! $result->is(ServerOutcome::Ok)) {
             $this->problem = self::problemFor($result, 'check-failed', throttled: 'check-failed');
 
             return;
@@ -169,7 +169,7 @@ class VerifyEmail extends Component
             return;
         }
 
-        if (! $result->ok()) {
+        if (! $result->is(ServerOutcome::Ok)) {
             $this->changeProblem = self::problemFor($result, 'failed');
 
             return;

@@ -35,7 +35,7 @@ class DeleteAccount extends Component
         $result = $this->callServer(fn () => app(SunnyAuth::class)->deleteAccount($this->password));
         $this->password = '';
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             $this->replaceStack('/');
 
             return;

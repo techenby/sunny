@@ -100,7 +100,7 @@ trait MovesItemToTeam
             unsent: fn (): bool => $this->item === null || $this->hasUnsentChangesWithin($this->item['id']),
         );
 
-        $moved = $result->ok() || ($result->status() === 404 && $this->arrivedInTeam($item['id'], $to->id));
+        $moved = $result->is(ServerOutcome::Ok) || ($result->status() === 404 && $this->arrivedInTeam($item['id'], $to->id));
 
         if (! $moved) {
             if ($result->is(ServerOutcome::Unconfirmed) || ($result->is(ServerOutcome::Refused) && $result->status() !== 404)) {

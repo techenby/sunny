@@ -108,7 +108,7 @@ trait SharesRecipe
             flush: false,
         );
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             $this->shareTurningOff = false;
             $this->refreshLocalSyncedData();
 

@@ -44,7 +44,7 @@ trait AnswersInvitations
 
         $result = $this->callServer(fn () => app(SunnyTeams::class)->accept($invitation));
 
-        $result->ok()
+        $result->is(ServerOutcome::Ok)
             ? Toast::success('You joined '.$invitation->team_name)
             : $this->invitationFailed($invitation, $result);
 
@@ -61,7 +61,7 @@ trait AnswersInvitations
 
         $result = $this->callServer(fn () => app(SunnyTeams::class)->decline($invitation));
 
-        $result->ok()
+        $result->is(ServerOutcome::Ok)
             ? Toast::success('Declined the invitation to '.$invitation->team_name)
             : $this->invitationFailed($invitation, $result);
 

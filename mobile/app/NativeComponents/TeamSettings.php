@@ -349,7 +349,7 @@ class TeamSettings extends Component
         $result = $this->callServer(fn () => app(SunnyTeams::class)->removeMember($this->team(), $member['id']));
         $this->explainFailure($result, 'The server couldn’t remove '.self::firstName($member['name']).' right now.');
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             Toast::success('Removed '.$member['name']);
         }
     }
@@ -365,7 +365,7 @@ class TeamSettings extends Component
         $result = $this->callServer(fn () => app(SunnyTeams::class)->leave($team));
         $this->explainFailure($result, 'The server couldn’t take you out of '.$team->name.' right now.');
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             Toast::success('You left '.$team->name);
             $this->back();
         }
@@ -441,12 +441,12 @@ class TeamSettings extends Component
 
         if (isset($attributes['name']) && ($message = $result->firstError('name')) !== null) {
             $this->renameError = $message;
-        } elseif (! $result->ok() && ! $result->is(ServerOutcome::Redirected)) {
+        } elseif (! $result->is(ServerOutcome::Ok) && ! $result->is(ServerOutcome::Redirected)) {
             $this->showRename = false;
             $this->explainFailure($result, 'The server couldn’t save the change right now.');
         }
 
-        return $result->ok();
+        return $result->is(ServerOutcome::Ok);
     }
 
     private function explainFailure(ServerResult $result, string $fallback): void
@@ -454,7 +454,7 @@ class TeamSettings extends Component
         if ($result->is(ServerOutcome::Offline)) {
             $this->offline = true;
             $this->closeMember();
-        } elseif (! $result->ok() && ! $result->is(ServerOutcome::Redirected)) {
+        } elseif (! $result->is(ServerOutcome::Ok) && ! $result->is(ServerOutcome::Redirected)) {
             Toast::error($result->message($fallback));
         }
     }

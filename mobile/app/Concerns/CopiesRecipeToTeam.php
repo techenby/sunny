@@ -93,7 +93,7 @@ trait CopiesRecipeToTeam
             flush: false,
         );
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             unset($this->copyUuids[$to->id]);
             $this->showCopy = false;
             Toast::success('Copied to '.$teams[$to->id]);

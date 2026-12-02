@@ -261,7 +261,7 @@ class InventoryItemDetail extends Component
             unsent: fn (): bool => $this->item === null || $this->hasUnsentChanges(),
         );
 
-        if (! $result->ok()) {
+        if (! $result->is(ServerOutcome::Ok)) {
             if ($result->is(ServerOutcome::Refused) || $result->is(ServerOutcome::Unconfirmed)) {
                 app(SunnySyncCoordinator::class)->dispatch();
             }

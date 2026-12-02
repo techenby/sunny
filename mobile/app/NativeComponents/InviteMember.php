@@ -128,7 +128,7 @@ class InviteMember extends Component implements HidesTabBar
 
         $result = $this->callServer(fn () => app(SunnyTeams::class)->invite($team, $email, $role));
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             $this->sent = ['email' => $email, 'role' => $role->value];
             $this->email = '';
             $this->role = TeamRole::Member->value;
@@ -179,7 +179,7 @@ class InviteMember extends Component implements HidesTabBar
 
         $result = $this->callServer(fn () => app(SunnyTeams::class)->cancelInvitation($team, $code));
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             if ($this->sent !== null && $this->sent['email'] === $invitation['email']) {
                 $this->sent = null;
             }

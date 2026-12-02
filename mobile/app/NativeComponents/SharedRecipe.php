@@ -149,7 +149,7 @@ class SharedRecipe extends Component
         $this->saveUuid ??= (string) Str::uuid();
         $result = $this->callServer(fn () => app(SaveSharedRecipe::class)->handle((string) $this->param('token'), $team, $this->saveUuid));
 
-        if ($result->ok()) {
+        if ($result->is(ServerOutcome::Ok)) {
             $this->savedId = $result->value['id'];
             $this->alreadySaved = ! $result->value['created'];
 

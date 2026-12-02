@@ -13,11 +13,6 @@ final readonly class ServerResult
         public ?string $redirectTo = null,
     ) {}
 
-    public function ok(): bool
-    {
-        return $this->outcome === ServerOutcome::Ok;
-    }
-
     public function is(ServerOutcome $outcome): bool
     {
         return $this->outcome === $outcome;
