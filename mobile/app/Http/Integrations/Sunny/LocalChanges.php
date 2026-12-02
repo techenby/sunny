@@ -61,19 +61,19 @@ final class LocalChanges
      */
     public function refused(string $model, iterable $ids): array
     {
-        return PendingWrite::query()->forCurrentServer()->where('resource', SunnyStore::type($model))
+        return PendingWrite::query()->forCurrentServer()->where('resource', SyncedKind::fromModel($model))
             ->whereIn('record_id', collect($ids))->whereNotNull('error')->pluck('error', 'record_id')->all();
     }
 
     /** @param class-string $model */
     public function hasUnsent(string $model, int ...$ids): bool
     {
-        $type = SunnyStore::type($model);
-        [$childType, $childKey] = SunnyStore::children($type) ?? [null, null];
+        $kind = SyncedKind::fromModel($model);
+        [$childKind, $childKey] = $kind->children() ?? [null, null];
 
         return collect($ids)->contains(fn (int $id): bool => $id < 0)
-            || PendingWrite::query()->forCurrentServer()->whereIn('resource', $type === 'checklists' ? [$type, 'checklist_clears', 'checklist_resets'] : [$type])->whereIn('record_id', $ids)->exists()
-            || ($childType !== null && PendingWrite::query()->forCurrentServer()->where('resource', $childType)->get()
+            || PendingWrite::query()->forCurrentServer()->whereIn('resource', $kind === SyncedKind::Checklists ? [$kind->value, 'checklist_clears', 'checklist_resets'] : [$kind->value])->whereIn('record_id', $ids)->exists()
+            || ($childKind !== null && PendingWrite::query()->forCurrentServer()->where('resource', $childKind)->get()
                 ->contains(fn (PendingWrite $write): bool => in_array($write->payload[$childKey] ?? null, $ids, true)));
     }
 }
