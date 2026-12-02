@@ -180,7 +180,7 @@ class Account extends Component implements HidesTabBar
             $this->offline = $offline;
         } elseif (! $result->is(ServerOutcome::Redirected)) {
             $this->fieldErrors = $result->fieldErrors(['name', 'email']);
-            $this->error = $this->fieldErrors === [] ? $result->message($fallback, [403 => $fallback, 422 => $fallback]) : '';
+            $this->error = $this->fieldErrors === [] ? $result->message($fallback) : '';
         }
     }
 }

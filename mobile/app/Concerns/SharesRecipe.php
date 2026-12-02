@@ -122,7 +122,6 @@ trait SharesRecipe
             default => $this->shareFailure($result->message('The server couldn’t change the link right now.', [
                 403 => 'You no longer have permission to share this recipe.',
                 404 => $recipe['name'].' is no longer on the server.',
-                422 => 'The server couldn’t change the link right now.',
                 429 => 'Too many attempts. Please wait before trying again.',
             ], unconfirmed: 'The server didn’t confirm the change.')),
         };

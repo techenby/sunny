@@ -51,7 +51,7 @@ class CreateTeam extends Component implements HidesTabBar
         } elseif (($message = $result->firstError('name')) !== null) {
             $this->nameError = $message;
         } elseif (! $result->is(ServerOutcome::Redirected)) {
-            $this->error = $result->message('The server couldn’t create the team right now.');
+            $this->error = $result->teamMessage('The server couldn’t create the team right now.');
         }
     }
 

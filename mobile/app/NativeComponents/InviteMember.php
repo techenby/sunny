@@ -138,7 +138,7 @@ class InviteMember extends Component implements HidesTabBar
             $this->emailError = $message;
             $this->highlightedEmail = $email;
         } elseif (! $result->is(ServerOutcome::Redirected)) {
-            $this->error = $result->message('The server couldn’t send the invitation right now.');
+            $this->error = $result->teamMessage('The server couldn’t send the invitation right now.');
         }
     }
 
@@ -190,7 +190,7 @@ class InviteMember extends Component implements HidesTabBar
         } elseif ($result->status() === 404) {
             app(SunnyTeams::class)->forgetTeamInvitation($team, $code);
         } elseif (! $result->is(ServerOutcome::Redirected)) {
-            Toast::error($result->message('The server couldn’t cancel the invitation right now.'));
+            Toast::error($result->teamMessage('The server couldn’t cancel the invitation right now.'));
         }
     }
 

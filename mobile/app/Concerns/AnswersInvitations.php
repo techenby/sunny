@@ -81,7 +81,7 @@ trait AnswersInvitations
         } elseif ($result->is(ServerOutcome::Offline)) {
             Toast::error(Offline::message());
         } elseif (! $result->is(ServerOutcome::Redirected)) {
-            Toast::error($result->message('The server couldn’t answer the invitation right now. Please try again.'));
+            Toast::error($result->teamMessage('The server couldn’t answer the invitation right now. Please try again.'));
         }
     }
 }

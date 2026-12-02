@@ -74,7 +74,7 @@ class ChangePassword extends Component implements HidesTabBar
         } elseif (! $result->is(ServerOutcome::Redirected)) {
             $fallback = 'The server couldn’t change your password right now.';
             $this->fieldErrors = $result->fieldErrors(['current_password', 'password', 'password_confirmation']);
-            $this->error = $this->fieldErrors === [] ? $result->message($fallback, [403 => $fallback, 422 => $fallback]) : '';
+            $this->error = $this->fieldErrors === [] ? $result->message($fallback) : '';
         }
     }
 }

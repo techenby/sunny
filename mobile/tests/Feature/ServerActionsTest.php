@@ -108,8 +108,8 @@ it('says the login is locked when the keychain can’t be read', function (): vo
         ->and(serverMessage($result))->toBe('Unable to read your saved login. Unlock your device and try again.');
 });
 
-it('turns a refusal into the screen’s wording, or the shared wording for common statuses', function (int $status, array $body, string $message): void {
-    Saloon::fake([GetUserRequest::class => MockResponse::make($body, $status)]);
+it('turns a refusal into the screen’s wording, or the shared wording for too many attempts', function (int $status, string $message): void {
+    Saloon::fake([GetUserRequest::class => MockResponse::make(['errors' => ['email' => ['That email is taken.']]], $status)]);
 
     $result = runServerAction();
 
@@ -117,8 +117,18 @@ it('turns a refusal into the screen’s wording, or the shared wording for commo
         ->and($result->status())->toBe($status)
         ->and(serverMessage($result))->toBe($message);
 })->with([
+    'the screen’s own status' => [404, 'It’s gone.'],
+    'too many' => [429, 'Too many attempts. Please wait a minute and try again.'],
+    'anything else' => [403, 'The server couldn’t do it.'],
+    'invalid' => [422, 'The server couldn’t do it.'],
+]);
+
+it('words a refused team action with the team’s own reasons', function (int $status, array $body, string $message): void {
+    Saloon::fake([GetUserRequest::class => MockResponse::make($body, $status)]);
+
+    expect(runServerAction()->teamMessage('The server couldn’t do it.'))->toBe($message);
+})->with([
     'not allowed' => [403, [], 'You can’t do that in this team anymore.'],
-    'the screen’s own status' => [404, [], 'It’s gone.'],
     'invalid' => [422, ['errors' => ['email' => ['That email is taken.']]], 'That email is taken.'],
     'invalid without a reason' => [422, [], 'The server couldn’t do it.'],
     'too many' => [429, [], 'Too many attempts. Please wait a minute and try again.'],

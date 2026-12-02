@@ -32,13 +32,19 @@ final readonly class ServerResult
             ServerOutcome::Locked => SunnyTokenStore::LOCKED,
             ServerOutcome::Unconfirmed => $unconfirmed ?? $fallback,
             ServerOutcome::Refused => $statuses[$this->status()] ?? match ($this->status()) {
-                403 => 'You can’t do that in this team anymore.',
-                422 => $this->firstError() ?? $fallback,
                 429 => 'Too many attempts. Please wait a minute and try again.',
                 default => $fallback,
             },
             default => $fallback,
         };
+    }
+
+    public function teamMessage(string $fallback): string
+    {
+        return $this->message($fallback, [
+            403 => 'You can’t do that in this team anymore.',
+            422 => $this->firstError() ?? $fallback,
+        ]);
     }
 
     public function firstError(?string $field = null): ?string

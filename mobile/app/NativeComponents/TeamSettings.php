@@ -455,7 +455,7 @@ class TeamSettings extends Component
             $this->offline = true;
             $this->closeMember();
         } elseif (! $result->is(ServerOutcome::Ok) && ! $result->is(ServerOutcome::Redirected)) {
-            Toast::error($result->message($fallback));
+            Toast::error($result->teamMessage($fallback));
         }
     }
 
