@@ -3,17 +3,11 @@
 namespace App\Http\Integrations\Sunny;
 
 use App\Enums\TeamRole;
-use App\Models\Checklist;
-use App\Models\ChecklistItem;
 use App\Models\Invitation;
-use App\Models\Item;
 use App\Models\ItemPhoto;
 use App\Models\PendingWrite;
-use App\Models\Recipe;
-use App\Models\Routine;
 use App\Models\RoutineOccurrence;
 use App\Models\RoutineOccurrenceStep;
-use App\Models\RoutineStep;
 use App\Models\ScanDraft;
 use App\Models\Team;
 use Carbon\CarbonImmutable;
@@ -176,16 +170,11 @@ class SunnyStore
             RoutineOccurrenceStep::query()->delete();
             RoutineOccurrence::query()->delete();
             DB::table('routine_days')->delete();
-            Item::withTrashed()->whereNotIn('id', $pending->where('resource', SyncedKind::Items->value)->pluck('record_id')
-                ->merge($pending->where('resource', SyncedKind::ItemPhotos->value)->pluck('payload.item_id')))->forceDelete();
-            ItemPhoto::query()->whereNotIn('id', $pending->where('resource', SyncedKind::ItemPhotos->value)->pluck('record_id'))->delete();
-            Recipe::query()->whereNotIn('id', $pending->where('resource', SyncedKind::Recipes->value)->pluck('record_id'))->delete();
-            ChecklistItem::query()->whereNotIn('id', $pending->where('resource', SyncedKind::ChecklistItems->value)->pluck('record_id'))->delete();
-            Checklist::query()->whereNotIn('id', $pending->where('resource', SyncedKind::Checklists->value)->pluck('record_id')
-                ->merge($pending->where('resource', SyncedKind::ChecklistItems->value)->pluck('payload.checklist_id')))->delete();
-            RoutineStep::query()->whereNotIn('id', $pending->where('resource', SyncedKind::RoutineSteps->value)->pluck('record_id'))->delete();
-            Routine::query()->whereNotIn('id', $pending->where('resource', SyncedKind::Routines->value)->pluck('record_id')
-                ->merge($pending->where('resource', SyncedKind::RoutineSteps->value)->pluck('payload.routine_id')))->delete();
+            foreach (SyncedKind::cases() as $kind) {
+                $kept = $pending->where('resource', $kind->value)->pluck('record_id')
+                    ->merge($kind->childKind() !== null ? $pending->where('resource', $kind->childKind()->value)->pluck('payload.'.$kind->childKey()) : []);
+                $kind->stored()->whereNotIn('id', $kept)->forceDelete();
+            }
             Team::query()->whereNotIn('id', $pending->pluck('team_id'))->delete();
             DB::table('calendar_snapshots')->delete();
             DB::table('sunny_sync_states')->delete();
