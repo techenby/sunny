@@ -321,26 +321,43 @@ class ScanInventory extends Component
         $this->saving = true;
 
         try {
-            app(LocalChanges::class)->make(function (): void {
+            $refused = null;
+            $saved = app(LocalChanges::class)->make(function () use (&$refused): array {
+                $added = [];
+
                 foreach (array_reverse($this->candidates, preserve_keys: true) as $index => $candidate) {
-                    $added = app(LocalChanges::class)->make(fn (Changes $changes): int => $changes->save(
+                    $outcome = app(LocalChanges::class)->make(fn (Changes $changes): int => $changes->save(
                         Item::class,
                         $this->candidatePayload($candidate),
                         teamId: $this->teamId,
                         photo: is_file($candidate['photoPath']) ? $candidate['photoPath'] : null,
                     ));
 
-                    if (! $added->ok) {
-                        $this->candidates[$index]['error'] = $added->message ?? 'Unable to save on this phone. Try again.';
-                        $this->error = 'Some things weren’t added. Fix the one marked below and try again.';
+                    if (! $outcome->ok) {
+                        $refused = [$index, $outcome->message];
 
                         break;
                     }
 
-                    ScanDraft::forgetPhoto($candidate['photoPath']);
+                    $added[] = $index;
+                }
+
+                return $added;
+            });
+
+            if (! $saved->ok) {
+                $this->error = 'Unable to save on this phone. Try again.';
+            } else {
+                foreach ($saved->value as $index) {
+                    ScanDraft::forgetPhoto($this->candidates[$index]['photoPath']);
                     unset($this->candidates[$index]);
                 }
-            });
+
+                if ($refused !== null) {
+                    $this->candidates[$refused[0]]['error'] = $refused[1] ?? 'Unable to save on this phone. Try again.';
+                    $this->error = 'Some things weren’t added. Fix the one marked below and try again.';
+                }
+            }
         } finally {
             $this->candidates = array_values($this->candidates);
             $this->saving = false;

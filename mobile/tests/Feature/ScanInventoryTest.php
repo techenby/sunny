@@ -7,8 +7,11 @@ use App\Models\Item;
 use App\Models\ScanDraft;
 use App\NativeComponents\ScanInventory;
 use App\Support\NameSuggestions;
+use Illuminate\Database\Connection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -511,3 +514,25 @@ it('refuses to add nothing, an unnamed item, or one still being identified', fun
     'blank name' => ['  ', ['renameCandidate', 1, '   '], 'Give each thing a name.'],
     'still identifying' => [null, ['renameCandidate', 1, ''], 'Some things are still being identified. Wait a moment or name them yourself.'],
 ]);
+
+it('keeps every draft and says so when the phone can’t start saving them', function () {
+    Exceptions::fake();
+    $screen = scanNamedPhotos(['Hammer', 'Level'])->tap('scan-submit');
+    $locked = true;
+    DB::connection()->beforeStartingTransaction(function (Connection $connection) use (&$locked): void {
+        if ($locked && $connection->transactionLevel() === 1) {
+            $locked = false;
+
+            throw new RuntimeException('database is locked');
+        }
+    });
+
+    $screen->emitNative(ButtonPressed::class, ['index' => 1, 'label' => 'Add', 'id' => 'add-items'])
+        ->assertSee('Unable to save on this phone. Try again.')
+        ->assertNoNavigation();
+
+    expect($screen->get('candidates'))->toHaveCount(2)
+        ->and(Item::whereIn('name', ['Hammer', 'Level'])->exists())->toBeFalse()
+        ->and(ScanDraft::sole()->candidates)->toHaveCount(2);
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'database is locked');
+});
