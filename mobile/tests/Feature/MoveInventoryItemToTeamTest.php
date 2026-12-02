@@ -261,7 +261,7 @@ it('sends unsent changes inside it before moving', function (): void {
     Native::visit('/inventory/12')
         ->tap('Move to another team')
         ->tap('item-team-move-submit')
-        ->assertSet('teamMoveProblem', null)
+        ->assertSet('teamMoveNote', null)
         ->assertReplacedWith('/inventory/11');
 
     expect($sent)->toBe(['save', 'move'])

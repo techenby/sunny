@@ -418,26 +418,18 @@
                         @endforeach
                     </column>
 
-                    @if ($teamMoveProblem !== null)
-                        @php($note = $this->teamMoveNote())
-                        <x-ui.note
-                            ref="item-team-move-problem"
-                            :tone="match ($teamMoveProblem) { 'offline' => 'offline', 'unsent' => 'info', default => 'error' }"
-                            :ios="$teamMoveProblem === 'offline' ? Ios::WifiSlash : Ios::ExclamationmarkCircle"
-                            :android="$teamMoveProblem === 'offline' ? Android::WifiOff : Android::ErrorOutline"
-                            :title="$note['title']"
-                            :message="$note['message']"
-                        />
+                    @if ($teamMoveNote !== null)
+                        <x-ui.problem-note ref="item-team-move-problem" :note="$teamMoveNote" />
                     @endif
                 </column>
 
                 <x-ui.sheet-confirm
                     ref="item-team-move-submit"
-                    :ios="$teamMoveProblem === null ? Ios::ArrowLeftArrowRight : Ios::ArrowClockwise"
-                    :android="$teamMoveProblem === null ? Android::SwapHoriz : Android::Refresh"
+                    :ios="$teamMoveNote === null ? Ios::ArrowLeftArrowRight : Ios::ArrowClockwise"
+                    :android="$teamMoveNote === null ? Android::SwapHoriz : Android::Refresh"
                     tap="moveToTeam"
                 >
-                    {{ $teamMoveProblem === null ? 'Move to '.($moveTeams[$teamMoveTeamId] ?? 'another team') : 'Try again' }}
+                    {{ $teamMoveNote === null ? 'Move to '.($moveTeams[$teamMoveTeamId] ?? 'another team') : 'Try again' }}
                 </x-ui.sheet-confirm>
             </column>
         @endif
