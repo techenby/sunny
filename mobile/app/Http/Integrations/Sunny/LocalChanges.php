@@ -10,6 +10,8 @@ use Throwable;
 
 final class LocalChanges
 {
+    private static int $depth = 0;
+
     public function __construct(private readonly SunnyOutbox $outbox) {}
 
     /**
@@ -20,6 +22,8 @@ final class LocalChanges
      */
     public function make(Closure $change): Outcome
     {
+        self::$depth++;
+
         try {
             $value = DB::transaction(fn () => $change(new Changes($this->outbox)));
         } catch (ValidationException $exception) {
@@ -30,9 +34,13 @@ final class LocalChanges
             report($exception);
 
             return Outcome::failed();
+        } finally {
+            self::$depth--;
         }
 
-        app(SunnySyncCoordinator::class)->dispatch();
+        if (self::$depth === 0) {
+            app(SunnySyncCoordinator::class)->dispatch();
+        }
 
         return Outcome::ok($value);
     }

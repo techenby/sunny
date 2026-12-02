@@ -279,3 +279,16 @@ it('sends a new list made on the phone with the method the server expects', func
 
     expect($sent)->toBe([[Method::POST, '/teams/family/checklists']])->and(Checklist::find(100)->name)->toBe('Hardware');
 });
+
+it('keeps what worked when a change made inside another fails, and syncs once at the end', function (): void {
+    $outcomes = $this->changes->make(fn (): array => [
+        $this->changes->make(fn (Changes $changes): int => $changes->save(Item::class, ['name' => 'Hammer'], 8)),
+        $this->changes->make(fn (Changes $changes): int => $changes->save(Item::class, ['parent_id' => 99], 9)),
+    ]);
+
+    expect($outcomes->ok)->toBeTrue()
+        ->and(array_column($outcomes->value, 'ok'))->toBe([true, false])
+        ->and(Item::find(8)->name)->toBe('Hammer')
+        ->and(Item::find(9)->parent_id)->toBe(7)
+        ->and(localChangeSyncs($this->async))->toBe(1);
+});
