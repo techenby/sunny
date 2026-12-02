@@ -3,6 +3,7 @@
 namespace App\NativeComponents;
 
 use App\Actions\DuplicateItem;
+use App\Concerns\CallsTheServer;
 use App\Concerns\ChecksSunnySync;
 use App\Concerns\ChoosesInventoryParent;
 use App\Concerns\MovesItemToTeam;
@@ -17,27 +18,24 @@ use App\Icons\Ios;
 use App\Models\ItemPhoto;
 use App\Models\PendingWrite;
 use App\Models\Team;
-use App\Support\Offline;
+use App\Support\ProblemNote;
+use App\Support\ServerOutcome;
 use App\Support\Toast;
 use App\Support\ToastAction;
 use App\Ui\Menu;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use JsonException;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Attributes\On;
 use Native\Mobile\Edge\Elements\TopBarAction;
 use Native\Mobile\Edge\Layouts\Builders\NavAction;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Facades\Dialog;
-use RuntimeException;
-use Saloon\Exceptions\Request\FatalRequestException;
-use Saloon\Exceptions\Request\RequestException;
 
 class InventoryItemDetail extends Component
 {
+    use CallsTheServer;
     use ChecksSunnySync;
     use ChoosesInventoryParent {
         selectParent as protected chooseParent;
@@ -57,9 +55,8 @@ class InventoryItemDetail extends Component
 
     public string $copiesClientUuid = '';
 
-    public ?string $copiesProblem = null;
-
-    public string $copiesError = '';
+    /** @var array{kind: string, title: string, message: string}|null */
+    public ?array $copiesNote = null;
 
     public function mount(): void
     {
@@ -224,16 +221,14 @@ class InventoryItemDetail extends Component
     {
         $this->copies = 1;
         $this->copiesClientUuid = (string) Str::uuid();
-        $this->copiesProblem = null;
-        $this->copiesError = '';
+        $this->copiesNote = null;
         $this->showCopies = true;
     }
 
     public function closeCopies(): void
     {
         $this->showCopies = false;
-        $this->copiesProblem = null;
-        $this->copiesError = '';
+        $this->copiesNote = null;
     }
 
     public function changeCopies(int $by): void
@@ -252,69 +247,41 @@ class InventoryItemDetail extends Component
             return;
         }
 
-        $this->copiesProblem = null;
-        $this->copiesError = '';
-
-        if ($this->hasUnsentChanges()) {
-            try {
-                app(SunnySyncCoordinator::class)->sync();
-            } catch (FatalRequestException) {
-                $this->copiesProblem = 'offline';
-
-                return;
-            } catch (AuthenticationException|RequestException|JsonException|ValidationException|RuntimeException) {
-            }
-
-            $this->refreshLocalSyncedData();
-
-            if ($this->item === null || $this->hasUnsentChanges()) {
-                $this->copiesProblem = 'unsent';
-
-                return;
-            }
-        }
-
+        $this->copiesNote = null;
         $team = Team::query()->where('server', SunnyStore::server())->find($this->item['team_id']);
 
         if (! $team?->slug) {
-            $this->copiesFailed(SunnySyncCoordinator::REFRESH_ADVICE);
+            $this->copiesNote = self::copiesFailure(SunnySyncCoordinator::REFRESH_ADVICE);
 
             return;
         }
 
-        try {
-            $made = app(DuplicateItem::class)->handle($team, $this->item['id'], $this->copies, $this->copiesClientUuid ?: null);
-        } catch (FatalRequestException) {
-            $this->copiesProblem = 'offline';
+        $result = $this->callServer(
+            fn () => app(DuplicateItem::class)->handle($team, $this->item['id'], $this->copies, $this->copiesClientUuid ?: null) ?: null,
+            unsent: fn (): bool => $this->item === null || $this->hasUnsentChanges(),
+        );
 
-            return;
-        } catch (RequestException $exception) {
-            $response = $exception->getResponse();
-            $this->copiesFailed(match ($response->status()) {
-                403 => 'You no longer have permission to add things to this team.',
-                404 => $this->item['name'].' is no longer on the server.',
-                422 => collect($response->json('errors') ?? [])->flatten()->first() ?? 'The server couldn’t make copies.',
-                429 => 'Too many attempts. Please wait before trying again.',
-                default => 'The server couldn’t make copies right now.',
-            });
-            app(SunnySyncCoordinator::class)->dispatch();
+        if (! $result->ok()) {
+            if ($result->is(ServerOutcome::Refused) || $result->is(ServerOutcome::Unconfirmed)) {
+                app(SunnySyncCoordinator::class)->dispatch();
+            }
 
-            return;
-        } catch (AuthenticationException|RuntimeException) {
-            $this->copiesFailed('Unable to read your saved login. Unlock your device and try again.');
-
-            return;
-        } catch (JsonException) {
-            $made = 0;
-        }
-
-        if ($made === 0) {
-            $this->copiesFailed('The server didn’t confirm the copies.');
-            app(SunnySyncCoordinator::class)->dispatch();
+            $this->copiesNote = match ($result->outcome) {
+                ServerOutcome::Redirected => null,
+                ServerOutcome::Offline => ProblemNote::offline(),
+                ServerOutcome::Unsent => ProblemNote::unsent('Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first. Nothing’s been copied yet.'),
+                default => self::copiesFailure($result->message('The server couldn’t make copies right now.', [
+                    403 => 'You no longer have permission to add things to this team.',
+                    404 => $this->item['name'].' is no longer on the server.',
+                    422 => $result->firstError() ?? 'The server couldn’t make copies.',
+                    429 => 'Too many attempts. Please wait before trying again.',
+                ], unconfirmed: 'The server didn’t confirm the copies.')),
+            };
 
             return;
         }
 
+        $made = $result->value;
         $this->showCopies = false;
         $this->refreshLocalSyncedData();
         Toast::success(trans_choice(':count copy made|:count copies made', $made), action: new ToastAction('View', 'view-copies', ['item' => $this->item['id']]));
@@ -349,26 +316,11 @@ class InventoryItemDetail extends Component
     }
 
     /**
-     * @return array{title: string, message: string}
+     * @return array{kind: string, title: string, message: string}
      */
-    public function copiesNote(): array
+    private static function copiesFailure(string $message): array
     {
-        if ($this->copiesProblem === 'offline') {
-            return ['title' => Offline::TITLE, 'message' => Offline::ADVICE];
-        }
-
-        [$title, $message] = match ($this->copiesProblem) {
-            'unsent' => ['Still sending your changes', 'The server copies what it has, so your latest changes need to reach it first.'],
-            default => ['Couldn’t make copies', $this->copiesError],
-        };
-
-        return ['title' => $title, 'message' => $message.' Nothing’s been copied yet.'];
-    }
-
-    protected function copiesFailed(string $message): void
-    {
-        $this->copiesProblem = 'failed';
-        $this->copiesError = $message;
+        return ProblemNote::failed('Couldn’t make copies', $message.' Nothing’s been copied yet.');
     }
 
     protected function hasUnsentChanges(): bool

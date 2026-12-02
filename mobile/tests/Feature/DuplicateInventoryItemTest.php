@@ -158,7 +158,7 @@ it('copies nothing while offline and lets them try again', function (): void {
 
     $screen->tap('item-copies-submit')
         ->assertSet('showCopies', false)
-        ->assertSet('copiesProblem', null)
+        ->assertSet('copiesNote', null)
         ->assertToastShown(fn (array $params): bool => $params['message'] === '3 copies made');
 
     expect(Item::count())->toBe(18)
@@ -224,7 +224,7 @@ it('sends unsent changes before copying, so the copies match', function (): void
     Native::visit('/inventory/12')
         ->tap('Make copies')
         ->tap('item-copies-submit')
-        ->assertSet('copiesProblem', null)
+        ->assertSet('copiesNote', null)
         ->assertToastShown(fn (array $params): bool => $params['message'] === '1 copy made');
 
     expect($sent)->toBe(['save', 'duplicate'])
