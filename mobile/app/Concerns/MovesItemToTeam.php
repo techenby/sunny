@@ -103,8 +103,8 @@ trait MovesItemToTeam
         $moved = $result->is(ServerOutcome::Ok) || ($result->status() === 404 && $this->arrivedInTeam($item['id'], $to->id));
 
         if (! $moved) {
-            if ($result->is(ServerOutcome::Unconfirmed) || ($result->is(ServerOutcome::Refused) && $result->status() !== 404)) {
-                app(SunnySyncCoordinator::class)->dispatch();
+            if ($result->status() !== 404) {
+                $this->syncIfTheServerDisagreed($result);
             }
 
             $this->teamMoveNote = match ($result->outcome) {

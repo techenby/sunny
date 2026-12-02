@@ -101,9 +101,7 @@ trait CopiesRecipeToTeam
             return;
         }
 
-        if ($result->is(ServerOutcome::Refused) || $result->is(ServerOutcome::Unconfirmed)) {
-            app(SunnySyncCoordinator::class)->dispatch();
-        }
+        $this->syncIfTheServerDisagreed($result);
 
         $this->copyNote = match ($result->outcome) {
             ServerOutcome::Redirected => null,

@@ -3,7 +3,9 @@
 namespace App\Concerns;
 
 use App\Http\Integrations\Sunny\ServerActions;
+use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\ServerResult;
+use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use Closure;
 
 trait CallsTheServer
@@ -24,5 +26,12 @@ trait CallsTheServer
         };
 
         return $result;
+    }
+
+    protected function syncIfTheServerDisagreed(ServerResult $result): void
+    {
+        if ($result->is(ServerOutcome::Refused) || $result->is(ServerOutcome::Unconfirmed)) {
+            app(SunnySyncCoordinator::class)->dispatch();
+        }
     }
 }

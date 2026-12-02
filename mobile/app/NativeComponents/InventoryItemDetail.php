@@ -262,9 +262,7 @@ class InventoryItemDetail extends Component
         );
 
         if (! $result->is(ServerOutcome::Ok)) {
-            if ($result->is(ServerOutcome::Refused) || $result->is(ServerOutcome::Unconfirmed)) {
-                app(SunnySyncCoordinator::class)->dispatch();
-            }
+            $this->syncIfTheServerDisagreed($result);
 
             $this->copiesNote = match ($result->outcome) {
                 ServerOutcome::Redirected => null,
