@@ -21,7 +21,6 @@ use Native\Mobile\Edge\Elements\TopBarAction;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Facades\Dialog;
 use RuntimeException;
-use Throwable;
 
 class CalendarFeeds extends Component
 {
@@ -158,10 +157,12 @@ class CalendarFeeds extends Component
             return;
         }
 
-        try {
-            app(SunnyCalendar::class)->deleteFeed($team, $this->removingId);
-        } catch (Throwable $exception) {
-            Toast::error($this->feedFailureMessage($exception, 'remove it'));
+        $result = $this->callServer(fn () => app(SunnyCalendar::class)->deleteFeed($team, $this->removingId));
+
+        if (! $result->ok()) {
+            if (($message = $this->feedFailureMessage($result, 'remove it')) !== null) {
+                Toast::error($message);
+            }
 
             return;
         }

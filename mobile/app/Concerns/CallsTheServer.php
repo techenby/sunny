@@ -71,7 +71,7 @@ trait CallsTheServer
             $this->replaceStack('/');
 
             return new ServerResult(ServerOutcome::Redirected);
-        } catch (JsonException|UnexpectedValueException) {
+        } catch (JsonException|UnexpectedValueException|ValidationException) {
             return new ServerResult(ServerOutcome::Unconfirmed);
         } catch (RuntimeException) {
             return new ServerResult(ServerOutcome::Locked);
