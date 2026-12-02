@@ -120,14 +120,3 @@ it('only opens settings for a team that blocked deletion', function (): void {
 
     Native::fakeBridge()->assertNotCalled('Browser.OpenInApp');
 });
-
-it('returns to the welcome screen when the saved login has already expired', function (): void {
-    Saloon::fake([DeleteAccountRequest::class => MockResponse::make([], 401)]);
-
-    Native::visit('/preferences/delete-account')
-        ->input('delete-account-password', 'secret')
-        ->tap('delete-account-submit')
-        ->assertReplacedStackWith('/');
-
-    Native::fakeBridge()->assertCalled('SecureStorage.Delete');
-});

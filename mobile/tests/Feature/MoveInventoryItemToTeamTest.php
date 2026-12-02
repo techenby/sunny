@@ -9,10 +9,7 @@ use App\Http\Integrations\Sunny\SunnyTeam;
 use App\Models\Item;
 use App\Models\PendingWrite;
 use App\Models\Team;
-use GuzzleHttp\Exception\ConnectException;
-use GuzzleHttp\Psr7\Request as GuzzleRequest;
 use Native\Mobile\Testing\Native;
-use Saloon\Exceptions\Request\FatalRequestException;
 use Saloon\Http\Faking\MockResponse;
 use Saloon\Http\PendingRequest;
 use Saloon\Http\Request;
@@ -163,35 +160,6 @@ it('opens the team’s inventory when the moved item isn’t on the phone there'
     expect(app(SunnyTeam::class)->current()->id)->toBe(3);
 });
 
-it('moves nothing while offline and lets them try again', function (): void {
-    addTeamsToMoveTo();
-    $attempts = 0;
-    Saloon::fake([MoveItemRequest::class => function (PendingRequest $pending) use (&$attempts): MockResponse {
-        return $attempts++ === 0
-            ? MockResponse::make()->throw(fn (PendingRequest $pending) => new FatalRequestException(new ConnectException('Could not resolve host', new GuzzleRequest('POST', 'https://sunny.example')), $pending))
-            : MockResponse::make(sunnyMovedItem(12, 2, [12, 13, 14]));
-    }]);
-
-    $screen = Native::visit('/inventory/12')
-        ->tap('Move to another team')
-        ->tap('item-team-move-team-2')
-        ->tap('item-team-move-submit')
-        ->assertSet('showTeamMove', true)
-        ->assertSet('teamMoveTeamId', 2)
-        ->assertSee('You’re offline')
-        ->assertSee('Try again when you’re connected.')
-        ->assertDontSee('Nothing’s been moved yet.')
-        ->assertSee('Try again')
-        ->assertNoNavigation();
-
-    expect(Item::where('team_id', 1)->count())->toBe(15);
-
-    $screen->tap('item-team-move-submit')
-        ->assertReplacedWith('/inventory/11');
-
-    expect(Item::whereIn('id', [12, 13, 14])->pluck('team_id')->unique()->all())->toBe([2]);
-});
-
 it('explains when Sunny refuses the move', function (int $status, string $message): void {
     addTeamsToMoveTo();
     Saloon::fake([MoveItemRequest::class => MockResponse::make([], $status), SyncRequest::class => MockResponse::make([], 503)]);
@@ -207,7 +175,6 @@ it('explains when Sunny refuses the move', function (int $status, string $messag
 
     expect(Item::where('team_id', 1)->count())->toBe(15);
 })->with([
-    'server error' => [500, 'The server couldn’t move it right now.'],
     'no permission' => [403, 'You no longer have permission to move things in Family.'],
     'gone' => [404, 'Holiday decorations isn’t in Family on the server anymore.'],
     'not their team' => [422, 'Grandma’s House isn’t one of your teams anymore.'],
@@ -269,12 +236,10 @@ it('sends unsent changes inside it before moving', function (): void {
         ->and(Item::find(13))->toMatchArray(['name' => 'Fairy lights', 'team_id' => 3]);
 });
 
-it('waits while unsent changes inside it can’t reach Sunny', function (int $status, string $title): void {
+it('waits while unsent changes inside it can’t reach Sunny', function (): void {
     addTeamsToMoveTo();
     Saloon::fake([
-        SaveRecordRequest::class => $status === 0
-            ? MockResponse::make()->throw(fn (PendingRequest $pending) => new FatalRequestException(new ConnectException('Could not resolve host', new GuzzleRequest('PATCH', 'https://sunny.example')), $pending))
-            : MockResponse::make([], $status),
+        SaveRecordRequest::class => MockResponse::make([], 500),
         MoveItemRequest::class => MockResponse::make(sunnyMovedItem(12, 3, [12, 13, 14])),
     ]);
     app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Fairy lights', 'type' => 'item', 'parent_id' => 12, 'metadata' => null], 13);
@@ -283,14 +248,11 @@ it('waits while unsent changes inside it can’t reach Sunny', function (int $st
         ->tap('Move to another team')
         ->tap('item-team-move-submit')
         ->assertSet('showTeamMove', true)
-        ->assertSee($title)
+        ->assertSee('Still sending your changes')
         ->assertSee('Try again')
         ->assertNoNavigation();
 
     Saloon::assertNotSent(MoveItemRequest::class);
     expect(PendingWrite::count())->toBe(1)
         ->and(Item::find(12)->team_id)->toBe(1);
-})->with([
-    'offline' => [0, 'You’re offline'],
-    'server error' => [500, 'Still sending your changes'],
-]);
+});

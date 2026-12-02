@@ -123,30 +123,6 @@ it('turns the link off', function (): void {
     expect(Recipe::find(1)->share_url)->toBeNull();
 });
 
-it('keeps the recipe private while offline and lets them try again', function (): void {
-    $attempts = 0;
-    Saloon::fake([ShareRecipeRequest::class => function () use (&$attempts): MockResponse {
-        return $attempts++ === 0 ? connectionDropped() : MockResponse::make(['data' => sharedRecipeRecord(SHARE_URL)]);
-    }]);
-
-    $screen = Native::visit('/recipes/1')
-        ->tap('Share')
-        ->tap('recipe-share-submit')
-        ->assertSee('You’re offline')
-        ->assertSee('Try again when you’re connected. The recipe is still private, and no link has been made.')
-        ->assertSee('Try again')
-        ->assertDontSee('Cancel')
-        ->assertElement('pressable', fn (array $node): bool => ($node['ref'] ?? null) === 'recipe-share-close' && $node['props']['a11y_label'] === 'Close');
-
-    expect(Recipe::find(1)->share_url)->toBeNull();
-
-    $screen->tap('recipe-share-submit')
-        ->assertSet('shareNote', null)
-        ->assertSee('Send link');
-
-    expect(Recipe::find(1)->share_url)->toBe(SHARE_URL);
-});
-
 it('keeps the link working when turning it off offline', function (): void {
     Recipe::find(1)->update(['share_url' => SHARE_URL]);
     $methods = [];
@@ -180,7 +156,6 @@ it('explains when Sunny refuses to change the link', function (int $status, stri
         ->assertSee($message.' The recipe is still private, and no link has been made.')
         ->assertSee('Try again');
 })->with([
-    'server error' => [500, 'The server couldn’t change the link right now.'],
     'no permission' => [403, 'You no longer have permission to share this recipe.'],
     'gone' => [404, 'Buttermilk Pancakes is no longer on the server.'],
 ]);

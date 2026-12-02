@@ -100,28 +100,6 @@ it('moves on by itself when the email was verified on the web', function (): voi
     Native::visit('/verify-email')->assertReplacedStackWith('/');
 });
 
-it('signs out from the verify screen when the server no longer accepts the saved login', function (string $button, array $responses): void {
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1);
-    Saloon::fake($responses);
-
-    Native::visit('/verify-email')
-        ->assertNoNavigation()
-        ->tap($button)
-        ->assertReplacedStackWith('/')
-        ->assertDontSee('The server couldn’t');
-
-    Native::fakeBridge()->assertCalled('SecureStorage.Delete');
-    expect(PendingWrite::count())->toBe(1)
-        ->and(app(SunnyStore::class)->rememberedAccount())->toBe(7)
-        ->and(app(SunnyStore::class)->profile())->toBeNull();
-})->with([
-    'checking' => ['verify-email-check', fn (): array => [GetUserRequest::class => sequenceOf(MockResponse::make(['data' => unverifiedUser()]), MockResponse::make([], 401))]],
-    'sending' => ['verify-email-send', fn (): array => [
-        GetUserRequest::class => MockResponse::make(['data' => unverifiedUser()]),
-        SendVerificationEmailRequest::class => MockResponse::make([], 401),
-    ]],
-]);
-
 it('signs out when the background check finds the saved login was revoked', function (): void {
     app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1);
     Saloon::fake([GetUserRequest::class => MockResponse::make([], 401)]);

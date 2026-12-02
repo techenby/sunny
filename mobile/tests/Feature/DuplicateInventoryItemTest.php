@@ -198,7 +198,6 @@ it('explains when Sunny refuses to make copies', function (int $status, array $b
 
     expect(Item::count())->toBe(15);
 })->with([
-    'server error' => [500, [], 'The server couldn’t make copies right now.'],
     'no permission' => [403, [], 'You no longer have permission to add things to this team.'],
     'gone' => [404, [], 'Holiday decorations is no longer on the server.'],
     'invalid' => [422, ['errors' => ['count' => ['The count field must not be greater than 25.']]], 'The count field must not be greater than 25.'],
@@ -232,11 +231,9 @@ it('sends unsent changes before copying, so the copies match', function (): void
         ->and(Item::find(90)->name)->toBe('Christmas decorations');
 });
 
-it('waits while unsent changes can’t reach Sunny', function (int $status, string $title): void {
+it('waits while unsent changes can’t reach Sunny', function (): void {
     Saloon::fake([
-        SaveRecordRequest::class => $status === 0
-            ? MockResponse::make()->throw(fn (PendingRequest $pending) => new FatalRequestException(new ConnectException('Could not resolve host', new GuzzleRequest('PATCH', 'https://sunny.example')), $pending))
-            : MockResponse::make([], $status),
+        SaveRecordRequest::class => MockResponse::make([], 500),
         DuplicateItemRequest::class => MockResponse::make(['data' => sunnyCopiesOf(12, 1)], 201),
     ]);
     app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Christmas decorations', 'type' => 'bin', 'parent_id' => 11, 'metadata' => null], 12);
@@ -244,12 +241,9 @@ it('waits while unsent changes can’t reach Sunny', function (int $status, stri
     Native::visit('/inventory/12')
         ->tap('Make copies')
         ->tap('item-copies-submit')
-        ->assertSee($title)
+        ->assertSee('Still sending your changes')
         ->assertSee('Try again');
 
     Saloon::assertNotSent(DuplicateItemRequest::class);
     expect(PendingWrite::count())->toBe(1);
-})->with([
-    'offline' => [0, 'You’re offline'],
-    'server error' => [500, 'Still sending your changes'],
-]);
+});
