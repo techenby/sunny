@@ -38,8 +38,9 @@ it('is found again from its model', function (SyncedKind $kind) {
     expect(SyncedKind::fromModel($kind->model()))->toBe($kind);
 })->with(SyncedKind::cases());
 
-it('orders a child kind it owns', function (SyncedKind $kind) {
-    expect($kind->orderKey() === null || $kind->childKind() !== null)->toBeTrue();
+it('orders only the kind it owns', function (SyncedKind $kind) {
+    expect($kind->orderedKind())->toBe($kind->orderKey() === null ? null : $kind->childKind())
+        ->and($kind->orderKey() === null || $kind->childKind() !== null)->toBeTrue();
 })->with(SyncedKind::cases());
 
 it('refers to other records only through the item, list, routine and parent keys', function () {

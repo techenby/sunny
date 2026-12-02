@@ -121,6 +121,11 @@ enum SyncedKind: string
         };
     }
 
+    public function orderedKind(): ?self
+    {
+        return $this->orderKey() !== null ? $this->childKind() : null;
+    }
+
     /** @return list<string> */
     public function references(): array
     {

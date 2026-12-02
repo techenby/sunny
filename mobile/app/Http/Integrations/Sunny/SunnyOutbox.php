@@ -299,9 +299,9 @@ class SunnyOutbox
         }
 
         $ownerKind = $kind->ownerKind();
-        $orderKey = $ownerKind?->orderKey();
 
-        if ($orderKey !== null) {
+        if ($ownerKind?->orderedKind() === $kind) {
+            $orderKey = $ownerKind->orderKey();
             PendingWrite::query()->forCurrentServer()->where('resource', $ownerKind)->get()
                 ->filter(fn (PendingWrite $write): bool => in_array($localId, $write->payload[$orderKey] ?? [], true))
                 ->each(fn (PendingWrite $write) => $write->update(['payload' => [

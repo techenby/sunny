@@ -67,7 +67,7 @@ class SunnyWrites
             return true;
         }
 
-        $creating = PendingWrite::query()->forCurrentServer()->where('resource', $kind->childKind())->whereNull('error')->where('deletes', false)
+        $creating = PendingWrite::query()->forCurrentServer()->where('resource', $kind->orderedKind())->whereNull('error')->where('deletes', false)
             ->whereIn('record_id', array_filter($order, fn (int $id): bool => $id < 0))
             ->exists();
 
