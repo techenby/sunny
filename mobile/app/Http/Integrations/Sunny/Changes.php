@@ -70,7 +70,7 @@ final class Changes
     /** @param list<int> $stepIds */
     public function reorderSteps(int $routineId, array $stepIds): void
     {
-        $this->outbox->queue(SyncedKind::Routines, $this->outbox->teamOf(SyncedKind::Routines, $routineId), ['step_order' => $stepIds], $routineId);
+        $this->outbox->queue(SyncedKind::Routines, $this->outbox->teamOf(SyncedKind::Routines, $routineId), [SyncedKind::Routines->orderKey() => $stepIds], $routineId);
 
         foreach ($stepIds as $index => $id) {
             RoutineStep::query()->whereKey($id)->update(['position' => $index + 1]);
@@ -104,7 +104,7 @@ final class Changes
         }
 
         if ($ids !== [...$existing->diff($removedIds)->values()->all(), ...$added]) {
-            $this->outbox->queue(SyncedKind::Items, $teamId, ['photo_order' => $ids], $itemId);
+            $this->outbox->queue(SyncedKind::Items, $teamId, [SyncedKind::Items->orderKey() => $ids], $itemId);
         }
 
         $cover = ItemPhoto::query()->find($ids[0] ?? null);

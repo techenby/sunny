@@ -107,6 +107,7 @@ class SunnyWrites
 
         $kind = SyncedKind::from($write->resource);
         $ownerKey = $kind->ownerKey();
+        $heldOrderKey = $kind === SyncedKind::Routines ? $kind->orderKey() : null;
         $collection = $ownerKey !== null ? $kind->ownerKind()->value.'/'.$write->payload[$ownerKey].'/'.$kind->ownerRelation() : $kind->value;
 
         if ($kind === SyncedKind::Items && ($write->payload['restore'] ?? false)) {
@@ -127,7 +128,7 @@ class SunnyWrites
 
         $photoPath = $write->photo_path !== null && is_file($write->photo_path) ? $write->photo_path : null;
         $payload = $ownerKey !== null ? Arr::except($write->payload, $ownerKey) : $write->payload;
-        $payload = $write->isCreate() ? [...Arr::except($payload, 'step_order'), 'client_uuid' => $write->client_uuid] : $payload;
+        $payload = $write->isCreate() ? [...Arr::except($payload, (array) $heldOrderKey), 'client_uuid' => $write->client_uuid] : $payload;
         [$ownerKey, $ownerId] = $ownerKey !== null ? [$ownerKey, $write->payload[$ownerKey]] : ['team_id', $write->team_id];
 
         try {
@@ -148,15 +149,15 @@ class SunnyWrites
             return;
         }
 
-        DB::transaction(function () use ($kind, $write, $record, $photoPath): void {
+        DB::transaction(function () use ($kind, $heldOrderKey, $write, $record, $photoPath): void {
             if ($write->isCreate()) {
                 $this->outbox->adoptServerId($kind, $write->record_id, $record['id']);
             }
 
             $current = PendingWrite::query()->for($kind, $record['id'])->first();
 
-            if ($current !== null && $current->version === $write->version && $write->isCreate() && isset($write->payload['step_order'])) {
-                $current->update(['payload' => Arr::only($current->payload, 'step_order'), 'client_uuid' => null]);
+            if ($current !== null && $current->version === $write->version && $write->isCreate() && $heldOrderKey !== null && isset($write->payload[$heldOrderKey])) {
+                $current->update(['payload' => Arr::only($current->payload, $heldOrderKey), 'client_uuid' => null]);
                 $this->store->saveRecord($kind, $record);
 
                 return;
