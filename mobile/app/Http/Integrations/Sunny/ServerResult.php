@@ -6,8 +6,6 @@ use Saloon\Http\Response;
 
 final readonly class ServerResult
 {
-    public const string LOCKED = 'Unable to read your saved login. Unlock your device and try again.';
-
     public function __construct(
         public ServerOutcome $outcome,
         public mixed $value = null,
@@ -36,7 +34,7 @@ final readonly class ServerResult
     public function message(string $fallback, array $statuses = [], ?string $unconfirmed = null): string
     {
         return match ($this->outcome) {
-            ServerOutcome::Locked => self::LOCKED,
+            ServerOutcome::Locked => SunnyTokenStore::LOCKED,
             ServerOutcome::Unconfirmed => $unconfirmed ?? $fallback,
             ServerOutcome::Refused => $statuses[$this->status()] ?? match ($this->status()) {
                 403 => 'You can’t do that in this team anymore.',
