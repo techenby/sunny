@@ -143,11 +143,12 @@ class SunnyOutbox
         });
     }
 
-    public function restore(int $teamId, int $id): Item
+    public function restore(?int $teamId, int $id): Item
     {
         $item = $this->deletedItem($teamId, $id);
 
-        return DB::transaction(function () use ($item, $teamId): Item {
+        return DB::transaction(function () use ($item): Item {
+            $teamId = $item->team_id;
             if ($item->parent_id !== null && ! Item::forCurrentServer()->where('team_id', $teamId)->whereKey($item->parent_id)->exists()) {
                 $item->parent_id = null;
             }
@@ -171,13 +172,13 @@ class SunnyOutbox
         });
     }
 
-    public function forceDelete(int $teamId, int $id): void
+    public function forceDelete(?int $teamId, int $id): void
     {
         $item = $this->deletedItem($teamId, $id);
 
-        DB::transaction(function () use ($item, $teamId): void {
+        DB::transaction(function () use ($item): void {
             $write = PendingWrite::query()->for('items', $item->id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => 'items', 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
+                'server' => SunnyStore::server(), 'resource' => 'items', 'record_id' => $item->id, 'team_id' => $item->team_id, 'version' => 0,
             ]);
             $unsentDelete = $write->exists && $write->deletes;
             $write->fill([
@@ -326,6 +327,15 @@ class SunnyOutbox
         return $write === null ? null : ['error' => $write->error];
     }
 
+    public function teamOf(string $resource, int $id): int
+    {
+        $record = SunnyStore::model($resource)::query()->where('server', SunnyStore::server())->find($id)
+            ?? $this->gone('record', 'This is no longer available.');
+        $owner = SunnyStore::owner($resource);
+
+        return $owner === null ? $record->team_id : $this->teamOf($owner[0], $record->{$owner[1]});
+    }
+
     public function hasPending(): bool
     {
         return PendingWrite::query()->forCurrentServer()->whereNull('error')->exists();
@@ -381,13 +391,13 @@ class SunnyOutbox
         }
     }
 
-    private function deletedItem(int $teamId, int $id): Item
+    private function deletedItem(?int $teamId, int $id): Item
     {
-        if (! Team::query()->where('server', SunnyStore::server())->whereKey($teamId)->exists()) {
+        if ($teamId !== null && ! Team::query()->where('server', SunnyStore::server())->whereKey($teamId)->exists()) {
             throw ValidationException::withMessages(['team' => SunnySyncCoordinator::REFRESH_ADVICE]);
         }
 
-        return Item::onlyTrashed()->forCurrentServer()->where('team_id', $teamId)->find($id)
+        return Item::onlyTrashed()->forCurrentServer()->when($teamId !== null, fn ($query) => $query->where('team_id', $teamId))->find($id)
             ?? $this->gone('record', 'This thing is no longer in Recently deleted.');
     }
 
