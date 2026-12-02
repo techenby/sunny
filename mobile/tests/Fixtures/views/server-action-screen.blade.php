@@ -1,3 +1,3 @@
 <column>
-    <text>{{ $outcome ?? 'Not run' }}</text>
+    <text>Server action</text>
 </column>
