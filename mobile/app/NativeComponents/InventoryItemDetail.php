@@ -517,14 +517,10 @@ class InventoryItemDetail extends Component
         return [$this->item['id'], ...Inventory::descendantIdsOf($this->item['id'])];
     }
 
-    protected function queuedResource(): string
+    /** @return array{0: class-string, 1: int}|null */
+    protected function queuedRecord(): ?array
     {
-        return 'items';
-    }
-
-    protected function queuedRecordId(): ?int
-    {
-        return $this->item['id'] ?? null;
+        return $this->item === null ? null : [Item::class, $this->item['id']];
     }
 
     public function render(): View

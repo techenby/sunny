@@ -265,14 +265,10 @@ class RecipeDetail extends Component
         }
     }
 
-    protected function queuedResource(): string
+    /** @return array{0: class-string, 1: int}|null */
+    protected function queuedRecord(): ?array
     {
-        return 'recipes';
-    }
-
-    protected function queuedRecordId(): ?int
-    {
-        return $this->recipe['id'] ?? null;
+        return $this->recipe === null ? null : [Recipe::class, $this->recipe['id']];
     }
 
     public function render(): View

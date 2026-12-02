@@ -249,14 +249,10 @@ class RoutineDetail extends Component
         unset($this->routine, $this->steps, $this->queuedChange);
     }
 
-    protected function queuedResource(): string
+    /** @return array{0: class-string, 1: int}|null */
+    protected function queuedRecord(): ?array
     {
-        return 'routines';
-    }
-
-    protected function queuedRecordId(): ?int
-    {
-        return $this->routine['id'] ?? null;
+        return $this->routine === null ? null : [Routine::class, $this->routine['id']];
     }
 
     public function render(): View

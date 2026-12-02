@@ -396,14 +396,10 @@ class ListDetail extends Component
         unset($this->checklist, $this->items, $this->completedItems, $this->takesLinks, $this->summary, $this->queuedChange);
     }
 
-    protected function queuedResource(): string
+    /** @return array{0: class-string, 1: int}|null */
+    protected function queuedRecord(): ?array
     {
-        return 'checklists';
-    }
-
-    protected function queuedRecordId(): ?int
-    {
-        return $this->checklist['id'] ?? null;
+        return $this->checklist === null ? null : [Checklist::class, $this->checklist['id']];
     }
 
     public function render(): View
