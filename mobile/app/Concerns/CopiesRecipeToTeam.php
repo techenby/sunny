@@ -3,10 +3,12 @@
 namespace App\Concerns;
 
 use App\Actions\CopyRecipeToTeam;
+use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\ServerOutcome;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyTeam;
+use App\Models\Recipe;
 use App\Models\Team;
 use App\Support\ProblemNote;
 use App\Support\Toast;
@@ -88,7 +90,7 @@ trait CopiesRecipeToTeam
 
         $result = $this->callServer(
             fn () => app(CopyRecipeToTeam::class)->handle($from, $recipe['id'], $to, $this->copyUuids[$to->id]),
-            hasUnsent: fn (): bool => $recipe['id'] < 0 || $this->queuedChange !== null,
+            hasUnsent: fn (): bool => app(LocalChanges::class)->hasUnsent(Recipe::class, $recipe['id']),
             flush: false,
         );
 
