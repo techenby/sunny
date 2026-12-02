@@ -2,20 +2,18 @@
 
 namespace App\NativeComponents;
 
-use App\Actions\DestroySession;
+use App\Concerns\CallsTheServer;
 use App\Concerns\NeedsConnection;
 use App\Http\Integrations\Sunny\SunnyAccount;
 use App\Layouts\HidesTabBar;
+use App\Support\ServerOutcome;
+use App\Support\ServerResult;
 use App\Support\Toast;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\View\View;
-use Native\Mobile\Facades\Network;
-use RuntimeException;
-use Saloon\Exceptions\Request\FatalRequestException;
-use Saloon\Exceptions\Request\RequestException;
 
 class ChangePassword extends Component implements HidesTabBar
 {
+    use CallsTheServer;
     use NeedsConnection;
 
     public string $currentPassword = '';
@@ -47,34 +45,14 @@ class ChangePassword extends Component implements HidesTabBar
             return;
         }
 
-        if (Network::status()?->connected === false) {
-            $this->offline = true;
-
-            return;
-        }
-
         $this->saving = true;
+        $result = $this->callServer(fn () => app(SunnyAccount::class)->updatePassword($this->currentPassword, $this->password, $this->passwordConfirmation));
+        $this->saving = false;
 
-        try {
-            app(SunnyAccount::class)->updatePassword($this->currentPassword, $this->password, $this->passwordConfirmation);
-        } catch (FatalRequestException) {
-            $this->offline = true;
-
-            return;
-        } catch (RequestException $exception) {
-            $this->failed($exception);
+        if (! $result->ok()) {
+            $this->failed($result);
 
             return;
-        } catch (AuthenticationException) {
-            $this->replaceStack('/');
-
-            return;
-        } catch (RuntimeException) {
-            $this->error = 'Unable to read your saved login. Unlock your device and try again.';
-
-            return;
-        } finally {
-            $this->saving = false;
         }
 
         $this->currentPassword = '';
@@ -89,26 +67,14 @@ class ChangePassword extends Component implements HidesTabBar
         return view('native.change-password');
     }
 
-    private function failed(RequestException $exception): void
+    private function failed(ServerResult $result): void
     {
-        $response = $exception->getResponse();
-
-        if ($response->status() === 401) {
-            rescue(fn () => app(DestroySession::class)->handle(), report: false);
-            $this->replaceStack('/');
-
-            return;
-        }
-
-        if ($response->status() === 422) {
-            $this->fieldErrors = collect($response->json('errors') ?? [])
-                ->only(['current_password', 'password', 'password_confirmation'])
-                ->map(fn (mixed $messages): string => (string) collect($messages)->first())
-                ->all();
-        }
-
-        if ($this->fieldErrors === []) {
-            $this->error = $response->status() === 429 ? 'Too many attempts. Please wait a minute and try again.' : 'The server couldn’t change your password right now.';
+        if ($result->is(ServerOutcome::Offline)) {
+            $this->offline = true;
+        } elseif (! $result->is(ServerOutcome::Redirected)) {
+            $fallback = 'The server couldn’t change your password right now.';
+            $this->fieldErrors = $result->fieldErrors(['current_password', 'password', 'password_confirmation']);
+            $this->error = $this->fieldErrors === [] ? $result->message($fallback, [403 => $fallback, 422 => $fallback]) : '';
         }
     }
 }
