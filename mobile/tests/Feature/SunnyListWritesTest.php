@@ -8,6 +8,7 @@ use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySync;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
 use App\Models\PendingWrite;
@@ -43,8 +44,8 @@ it('sends a new list, then the items added to it once it has an id', function ()
         return MockResponse::make(['data' => [...$body, ...$owner, 'id' => $nextId++, 'created_at' => now()->toIso8601String(), 'updated_at' => now()->toIso8601String()]], 201);
     }]);
     $outbox = app(SunnyOutbox::class);
-    $list = $outbox->queue('checklists', 1, ['name' => 'Hardware store', 'type' => 'shopping']);
-    $outbox->queue('checklist_items', 1, ['checklist_id' => $list, 'name' => 'Nails']);
+    $list = $outbox->queue(SyncedKind::Checklists, 1, ['name' => 'Hardware store', 'type' => 'shopping']);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => $list, 'name' => 'Nails']);
 
     app(SunnyWrites::class)->push();
 
@@ -64,7 +65,7 @@ it('sends a new list’s owner and keeps the one Sunny confirms', function (): v
         ...$request->body()->all(), 'team_id' => 1, 'id' => 100, 'created_at' => now()->toIso8601String(), 'updated_at' => now()->toIso8601String(),
     ]], 201)]);
 
-    $list = app(SunnyOutbox::class)->queue('checklists', 1, ['name' => 'Wish list', 'type' => 'wishlist', 'user_id' => 1]);
+    $list = app(SunnyOutbox::class)->queue(SyncedKind::Checklists, 1, ['name' => 'Wish list', 'type' => 'wishlist', 'user_id' => 1]);
     expect(Checklist::find($list)->user_id)->toBe(1);
     app(SunnyWrites::class)->push();
 
@@ -100,7 +101,7 @@ it('sends a new item’s link to Sunny', function (): void {
         ...$request->body()->all(), 'id' => 50, 'checklist_id' => 3, 'position' => 1, 'completed_at' => null,
     ]], 201)]);
 
-    app(SunnyOutbox::class)->queue('checklist_items', 1, ['checklist_id' => 3, 'name' => 'Wool slippers', 'url' => 'https://www.llbean.com/wicked-good-slippers']);
+    app(SunnyOutbox::class)->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => 3, 'name' => 'Wool slippers', 'url' => 'https://www.llbean.com/wicked-good-slippers']);
     app(SunnyWrites::class)->push();
 
     Saloon::assertSent(fn (SaveRecordRequest $request): bool => $request->resolveEndpoint() === '/teams/family/checklists/3/items'
@@ -122,8 +123,8 @@ it('removes an item’s link with a patch that clears it', function (): void {
 it('creates an item already checked off when it was ticked before reaching Sunny', function (): void {
     Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 503)]);
     $outbox = app(SunnyOutbox::class);
-    $id = $outbox->queue('checklist_items', 1, ['checklist_id' => 1, 'name' => 'Coffee']);
-    $outbox->queue('checklist_items', 1, ['completed' => true], $id);
+    $id = $outbox->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => 1, 'name' => 'Coffee']);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], $id);
 
     expect(PendingWrite::sole()->payload)->toBe(['checklist_id' => 1, 'name' => 'Coffee', 'completed' => true])
         ->and(ChecklistItem::find($id)->completed_at)->not->toBeNull();
@@ -138,23 +139,23 @@ it('flags a saved item Sunny says belongs to another list', function (): void {
         ->and(ChecklistItem::find(1)->checklist_id)->toBe(1);
 });
 
-it('sends deletions for lists and items', function (string $resource, int $id, string $endpoint): void {
+it('sends deletions for lists and items', function (SyncedKind $kind, int $id, string $endpoint): void {
     Saloon::fake([DeleteRecordRequest::class => MockResponse::make([], 204)]);
 
-    app(SunnyOutbox::class)->delete($resource, 1, $id);
+    app(SunnyOutbox::class)->delete($kind, 1, $id);
     app(SunnyWrites::class)->push();
 
     Saloon::assertSent(fn (DeleteRecordRequest $request): bool => $request->resolveEndpoint() === $endpoint && $request->getMethod() === Method::DELETE);
     expect(PendingWrite::count())->toBe(0);
 })->with([
-    'list' => ['checklists', 1, '/teams/family/checklists/1'],
-    'item' => ['checklist_items', 3, '/teams/family/checklists/1/items/3'],
+    'list' => [SyncedKind::Checklists, 1, '/teams/family/checklists/1'],
+    'item' => [SyncedKind::ChecklistItems, 3, '/teams/family/checklists/1/items/3'],
 ]);
 
 it('drops a deletion Sunny refuses for good', function (int $status): void {
     Saloon::fake([DeleteRecordRequest::class => MockResponse::make([], $status)]);
 
-    app(SunnyOutbox::class)->delete('checklist_items', 1, 3);
+    app(SunnyOutbox::class)->delete(SyncedKind::ChecklistItems, 1, 3);
     app(SunnyWrites::class)->push();
 
     expect(PendingWrite::count())->toBe(0);
@@ -163,7 +164,7 @@ it('drops a deletion Sunny refuses for good', function (int $status): void {
 it('keeps a deletion to try again when Sunny can’t be reached', function (): void {
     Saloon::fake([DeleteRecordRequest::class => MockResponse::make([], 503)]);
 
-    app(SunnyOutbox::class)->delete('checklist_items', 1, 3);
+    app(SunnyOutbox::class)->delete(SyncedKind::ChecklistItems, 1, 3);
 
     expect(fn () => app(SunnyWrites::class)->push())->toThrow(RequestException::class);
     expect(PendingWrite::sole()->only('deletes', 'error'))->toBe(['deletes' => true, 'error' => null]);
@@ -171,8 +172,8 @@ it('keeps a deletion to try again when Sunny can’t be reached', function (): v
 
 it('replaces an item’s waiting change with its deletion', function (): void {
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('checklist_items', 1, ['completed' => true], 1);
-    $outbox->delete('checklist_items', 1, 1);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], 1);
+    $outbox->delete(SyncedKind::ChecklistItems, 1, 1);
 
     expect(PendingWrite::sole()->only('record_id', 'deletes', 'payload', 'version'))
         ->toBe(['record_id' => 1, 'deletes' => true, 'payload' => ['checklist_id' => 1], 'version' => 2]);
@@ -180,11 +181,11 @@ it('replaces an item’s waiting change with its deletion', function (): void {
 
 it('drops changes waiting for a list’s items when the list is deleted', function (): void {
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('checklist_items', 1, ['completed' => true], 1);
-    $outbox->queue('checklist_items', 1, ['checklist_id' => 1, 'name' => 'Coffee']);
-    $outbox->delete('checklist_items', 1, 3);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], 1);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => 1, 'name' => 'Coffee']);
+    $outbox->delete(SyncedKind::ChecklistItems, 1, 3);
 
-    $outbox->delete('checklists', 1, 1);
+    $outbox->delete(SyncedKind::Checklists, 1, 1);
 
     expect(PendingWrite::sole()->only('resource', 'record_id'))->toBe(['resource' => 'checklists', 'record_id' => 1])
         ->and(ChecklistItem::where('checklist_id', 1)->count())->toBe(0);
@@ -193,10 +194,10 @@ it('drops changes waiting for a list’s items when the list is deleted', functi
 it('forgets a list that never reached Sunny, along with its items', function (): void {
     Saloon::fake([]);
     $outbox = app(SunnyOutbox::class);
-    $list = $outbox->queue('checklists', 1, ['name' => 'Hardware store', 'type' => 'shopping']);
-    $outbox->queue('checklist_items', 1, ['checklist_id' => $list, 'name' => 'Nails']);
+    $list = $outbox->queue(SyncedKind::Checklists, 1, ['name' => 'Hardware store', 'type' => 'shopping']);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => $list, 'name' => 'Nails']);
 
-    $outbox->delete('checklists', 1, $list);
+    $outbox->delete(SyncedKind::Checklists, 1, $list);
     app(SunnyWrites::class)->push();
 
     Saloon::assertNothingSent();
@@ -206,19 +207,19 @@ it('forgets a list that never reached Sunny, along with its items', function ():
 });
 
 it('refuses to add an item to a list that is no longer on the phone', function (): void {
-    expect(fn () => app(SunnyOutbox::class)->queue('checklist_items', 1, ['checklist_id' => 99, 'name' => 'Nails']))
+    expect(fn () => app(SunnyOutbox::class)->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => 99, 'name' => 'Nails']))
         ->toThrow(ValidationException::class, 'This list is no longer available.');
 });
 
 it('refuses to change an item from another team', function (): void {
     Team::create(['id' => 2, 'name' => 'Work', 'slug' => 'work', 'server' => SunnyStore::server()]);
 
-    expect(fn () => app(SunnyOutbox::class)->queue('checklist_items', 2, ['completed' => true], 1))
+    expect(fn () => app(SunnyOutbox::class)->queue(SyncedKind::ChecklistItems, 2, ['completed' => true], 1))
         ->toThrow(ValidationException::class, 'This is no longer available.');
 });
 
 it('keeps a list deleted on the phone out of a download that still has it', function (): void {
-    app(SunnyOutbox::class)->delete('checklists', 1, 1);
+    app(SunnyOutbox::class)->delete(SyncedKind::Checklists, 1, 1);
     Saloon::fake([SyncRequest::class => MockResponse::make(listSnapshot(
         [[...Checklist::find(2)->toArray(), 'type' => 'todo'], ['id' => 1, 'team_id' => 1, 'user_id' => null, 'type' => 'shopping', 'name' => 'Groceries', 'created_at' => now()->toIso8601String(), 'updated_at' => now()->toIso8601String()]],
         [['id' => 1, 'checklist_id' => 1, 'name' => 'Milk', 'position' => 1, 'completed_at' => null, 'completed_by' => null, 'created_at' => now()->toIso8601String(), 'updated_at' => now()->toIso8601String()]],
@@ -251,9 +252,9 @@ it('downloads lists and items, dropping any Sunny no longer has', function (): v
 
 it('keeps items still waiting for Sunny when a download lands first', function (): void {
     $outbox = app(SunnyOutbox::class);
-    $list = $outbox->queue('checklists', 1, ['name' => 'Hardware store', 'type' => 'shopping']);
-    $nails = $outbox->queue('checklist_items', 1, ['checklist_id' => $list, 'name' => 'Nails']);
-    $outbox->queue('checklist_items', 1, ['completed' => true], 1);
+    $list = $outbox->queue(SyncedKind::Checklists, 1, ['name' => 'Hardware store', 'type' => 'shopping']);
+    $nails = $outbox->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => $list, 'name' => 'Nails']);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], 1);
     Saloon::fake([SyncRequest::class => MockResponse::make(listSnapshot([], []))]);
 
     app(SunnySync::class)->sync();
@@ -275,8 +276,8 @@ it('rejects a download with an unknown list type', function (): void {
 
 it('keeps lists with changes waiting when local data is cleared', function (): void {
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('checklist_items', 1, ['completed' => true], 4);
-    $list = $outbox->queue('checklists', 1, ['name' => 'Hardware store', 'type' => 'shopping']);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], 4);
+    $list = $outbox->queue(SyncedKind::Checklists, 1, ['name' => 'Hardware store', 'type' => 'shopping']);
 
     app(SunnyStore::class)->clear();
 
@@ -328,9 +329,9 @@ it('clears ticked items on the phone, sending ones ticked offline as deletions',
         ChecklistActionRequest::class => MockResponse::make(['data' => ['id' => 1, 'items' => []]]),
     ]);
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('checklist_items', 1, ['completed' => true], 1);
-    $new = $outbox->queue('checklist_items', 1, ['checklist_id' => 1, 'name' => 'Coffee']);
-    $outbox->queue('checklist_items', 1, ['completed' => true], $new);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], 1);
+    $new = $outbox->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => 1, 'name' => 'Coffee']);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], $new);
 
     $outbox->clearCompleted(1, 1);
 
@@ -348,8 +349,8 @@ it('clears ticked items on the phone, sending ones ticked offline as deletions',
 
 it('unchecks every item on the phone, folding ticks still waiting into the reset', function (): void {
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('checklist_items', 1, ['completed' => true], 1);
-    $outbox->queue('checklist_items', 1, ['name' => 'Sourdough'], 3);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], 1);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['name' => 'Sourdough'], 3);
 
     $outbox->resetChecklist(1, 1);
 
@@ -365,14 +366,14 @@ it('unchecks every item on the phone, folding ticks still waiting into the reset
 it('clears and resets a list that never reached Sunny without sending anything', function (): void {
     Saloon::fake([]);
     $outbox = app(SunnyOutbox::class);
-    $list = $outbox->queue('checklists', 1, ['name' => 'Packing', 'type' => 'todo']);
-    $socks = $outbox->queue('checklist_items', 1, ['checklist_id' => $list, 'name' => 'Socks']);
-    $hat = $outbox->queue('checklist_items', 1, ['checklist_id' => $list, 'name' => 'Hat']);
-    $outbox->queue('checklist_items', 1, ['completed' => true], $socks);
-    $outbox->queue('checklist_items', 1, ['completed' => true], $hat);
+    $list = $outbox->queue(SyncedKind::Checklists, 1, ['name' => 'Packing', 'type' => 'todo']);
+    $socks = $outbox->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => $list, 'name' => 'Socks']);
+    $hat = $outbox->queue(SyncedKind::ChecklistItems, 1, ['checklist_id' => $list, 'name' => 'Hat']);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], $socks);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], $hat);
 
     $outbox->resetChecklist(1, $list);
-    $outbox->queue('checklist_items', 1, ['completed' => true], $hat);
+    $outbox->queue(SyncedKind::ChecklistItems, 1, ['completed' => true], $hat);
     $outbox->clearCompleted(1, $list);
 
     expect(ChecklistItem::where('checklist_id', $list)->pluck('name')->all())->toBe(['Socks'])
@@ -383,7 +384,7 @@ it('clears and resets a list that never reached Sunny without sending anything',
 it('drops a waiting clear when its list is deleted', function (): void {
     $outbox = app(SunnyOutbox::class);
     $outbox->clearCompleted(1, 1);
-    $outbox->delete('checklists', 1, 1);
+    $outbox->delete(SyncedKind::Checklists, 1, 1);
 
     expect(PendingWrite::sole()->only('resource', 'deletes'))->toBe(['resource' => 'checklists', 'deletes' => true]);
 });

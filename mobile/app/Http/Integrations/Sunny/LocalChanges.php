@@ -51,7 +51,7 @@ final class LocalChanges
      */
     public function queued(string $model, int $id): ?array
     {
-        return $this->outbox->status(SunnyStore::type($model), $id);
+        return $this->outbox->status(SyncedKind::fromModel($model), $id);
     }
 
     /**

@@ -46,15 +46,15 @@ class SetUpHome
     {
         DB::transaction(function () use ($team, $places, $starters): void {
             foreach ($places as $place) {
-                $this->outbox->queue('items', $team->id, [
+                $this->outbox->queue(SyncedKind::Items, $team->id, [
                     'name' => $place, 'type' => ItemType::Location->value, 'parent_id' => null, 'metadata' => null,
                 ]);
             }
 
             if (in_array('groceries', $starters, true)) {
-                $id = $this->outbox->queue('checklists', $team->id, ['name' => 'Groceries', 'type' => ChecklistType::Shopping->value]);
+                $id = $this->outbox->queue(SyncedKind::Checklists, $team->id, ['name' => 'Groceries', 'type' => ChecklistType::Shopping->value]);
                 foreach (self::GROCERIES as $name) {
-                    $this->outbox->queue('checklist_items', $team->id, ['checklist_id' => $id, 'name' => $name]);
+                    $this->outbox->queue(SyncedKind::ChecklistItems, $team->id, ['checklist_id' => $id, 'name' => $name]);
                 }
             }
 
@@ -82,7 +82,7 @@ class SetUpHome
      */
     private function createRoutine(Team $team, string $name, TimeOfDay $timeOfDay, RoutineFrequency $frequency, array $steps, ?array $weekdays = null): void
     {
-        $id = $this->outbox->queue('routines', $team->id, [
+        $id = $this->outbox->queue(SyncedKind::Routines, $team->id, [
             'name' => $name,
             'time_of_day' => $timeOfDay->value,
             'frequency' => $frequency->value,
@@ -92,7 +92,7 @@ class SetUpHome
         ]);
 
         foreach ($steps as $step) {
-            $this->outbox->queue('routine_steps', $team->id, ['routine_id' => $id, 'name' => $step]);
+            $this->outbox->queue(SyncedKind::RoutineSteps, $team->id, ['routine_id' => $id, 'name' => $step]);
         }
     }
 

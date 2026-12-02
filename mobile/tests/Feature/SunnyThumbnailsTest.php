@@ -4,6 +4,7 @@ use App\Http\Integrations\Sunny\Requests\SyncRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnySync;
 use App\Http\Integrations\Sunny\SunnyThumbnails;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\Recipe;
 use Illuminate\Http\Client\Request;
@@ -100,7 +101,7 @@ it('shows a newly chosen photo until Sunny has made its thumbnail', function ():
 
     $photo = UploadedFile::fake()->image('kitchen.jpg');
 
-    app(SunnyOutbox::class)->queue('items', 7, ['name' => 'Kitchen'], 10, $photo->getPathname());
+    app(SunnyOutbox::class)->queue(SyncedKind::Items, 7, ['name' => 'Kitchen'], 10, $photo->getPathname());
 
     $item = Item::find(10);
     expect($item->thumb_url)->toBeNull()

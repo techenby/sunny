@@ -150,7 +150,7 @@ class SunnyWrites
 
         DB::transaction(function () use ($write, $record, $photoPath): void {
             if ($write->isCreate()) {
-                $this->outbox->adoptServerId($write->resource, $write->record_id, $record['id']);
+                $this->outbox->adoptServerId(SyncedKind::from($write->resource), $write->record_id, $record['id']);
             }
 
             $current = PendingWrite::query()->for($write->resource, $record['id'])->first();

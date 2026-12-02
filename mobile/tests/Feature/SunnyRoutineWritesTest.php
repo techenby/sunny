@@ -7,6 +7,7 @@ use App\Http\Integrations\Sunny\Requests\SyncRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnySync;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\PendingWrite;
 use App\Models\Routine;
 use App\Models\RoutineStep;
@@ -41,8 +42,8 @@ it('sends a new routine, then the steps added to it once it has an id', function
         return MockResponse::make(['data' => [...$body, ...$owner, 'id' => $nextId++, 'created_at' => now()->toIso8601String(), 'updated_at' => now()->toIso8601String()]], 201);
     }]);
     $outbox = app(SunnyOutbox::class);
-    $routine = $outbox->queue('routines', 1, ['name' => 'Gym', 'time_of_day' => 'afternoon', 'frequency' => 'weekly', 'weekdays' => [1, 3], 'day_of_month' => null, 'starts_on' => '2026-10-01', 'is_active' => true]);
-    $outbox->queue('routine_steps', 1, ['routine_id' => $routine, 'name' => 'Stretch']);
+    $routine = $outbox->queue(SyncedKind::Routines, 1, ['name' => 'Gym', 'time_of_day' => 'afternoon', 'frequency' => 'weekly', 'weekdays' => [1, 3], 'day_of_month' => null, 'starts_on' => '2026-10-01', 'is_active' => true]);
+    $outbox->queue(SyncedKind::RoutineSteps, 1, ['routine_id' => $routine, 'name' => 'Stretch']);
 
     expect(Routine::find($routine)->starts_on)->toBe('2026-10-01');
 
@@ -65,8 +66,8 @@ it('sends a new routine, then the steps added to it once it has an id', function
 it('waits to send a step until its new routine has an id', function (): void {
     Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 503)]);
     $outbox = app(SunnyOutbox::class);
-    $routine = $outbox->queue('routines', 1, ['name' => 'Gym', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'is_active' => true]);
-    $outbox->queue('routine_steps', 1, ['routine_id' => $routine, 'name' => 'Stretch']);
+    $routine = $outbox->queue(SyncedKind::Routines, 1, ['name' => 'Gym', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'is_active' => true]);
+    $outbox->queue(SyncedKind::RoutineSteps, 1, ['routine_id' => $routine, 'name' => 'Stretch']);
 
     expect(fn () => app(SunnyWrites::class)->push())->toThrow(Exception::class);
 
@@ -77,7 +78,7 @@ it('waits to send a step until its new routine has an id', function (): void {
 it('updates a routine with a patch', function (): void {
     Saloon::fake([SaveRecordRequest::class => MockResponse::make(['data' => [...Routine::find(2)->toArray(), 'name' => 'Lights out', 'team_id' => 1]])]);
 
-    app(SunnyOutbox::class)->queue('routines', 1, ['name' => 'Lights out'], 2);
+    app(SunnyOutbox::class)->queue(SyncedKind::Routines, 1, ['name' => 'Lights out'], 2);
     app(SunnyWrites::class)->push();
 
     Saloon::assertSent(fn (SaveRecordRequest $request): bool => $request->resolveEndpoint() === '/teams/family/routines/2'
@@ -89,7 +90,7 @@ it('updates a routine with a patch', function (): void {
 it('sends a new owner, or none for the household, in a routine’s patch', function (?int $userId): void {
     Saloon::fake([SaveRecordRequest::class => MockResponse::make(['data' => [...Routine::find(2)->toArray(), 'user_id' => $userId, 'team_id' => 1]])]);
 
-    app(SunnyOutbox::class)->queue('routines', 1, ['name' => 'Bedtime', 'user_id' => $userId], 2);
+    app(SunnyOutbox::class)->queue(SyncedKind::Routines, 1, ['name' => 'Bedtime', 'user_id' => $userId], 2);
     expect(Routine::find(2)->user_id)->toBe($userId);
     app(SunnyWrites::class)->push();
 
@@ -105,7 +106,7 @@ it('sends a new owner, or none for the household, in a routine’s patch', funct
 it('removes a step with a delete under its routine', function (): void {
     Saloon::fake([DeleteRecordRequest::class => MockResponse::make([], 204)]);
 
-    app(SunnyOutbox::class)->delete('routine_steps', 1, 22);
+    app(SunnyOutbox::class)->delete(SyncedKind::RoutineSteps, 1, 22);
     app(SunnyWrites::class)->push();
 
     Saloon::assertSent(fn (DeleteRecordRequest $request): bool => $request->resolveEndpoint() === '/teams/family/routines/2/steps/22'
@@ -115,10 +116,10 @@ it('removes a step with a delete under its routine', function (): void {
 
 it('drops a new routine’s queued steps when the routine is discarded', function (): void {
     $outbox = app(SunnyOutbox::class);
-    $routine = $outbox->queue('routines', 1, ['name' => 'Gym', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'is_active' => true]);
-    $outbox->queue('routine_steps', 1, ['routine_id' => $routine, 'name' => 'Stretch']);
+    $routine = $outbox->queue(SyncedKind::Routines, 1, ['name' => 'Gym', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'is_active' => true]);
+    $outbox->queue(SyncedKind::RoutineSteps, 1, ['routine_id' => $routine, 'name' => 'Stretch']);
 
-    $outbox->discard('routines', $routine);
+    $outbox->discard(SyncedKind::Routines, $routine);
 
     expect(Routine::find($routine))->toBeNull()
         ->and(RoutineStep::where('routine_id', $routine)->count())->toBe(0)
@@ -126,7 +127,7 @@ it('drops a new routine’s queued steps when the routine is discarded', functio
 });
 
 it('refuses a step for a routine that is no longer on the phone', function (): void {
-    app(SunnyOutbox::class)->queue('routine_steps', 1, ['routine_id' => 99, 'name' => 'Stretch']);
+    app(SunnyOutbox::class)->queue(SyncedKind::RoutineSteps, 1, ['routine_id' => 99, 'name' => 'Stretch']);
 })->throws(ValidationException::class, 'This routine is no longer available.');
 
 it('downloads routines and their steps, leaving out deleted ones', function (): void {
@@ -152,8 +153,8 @@ it('downloads routines and their steps, leaving out deleted ones', function (): 
 it('keeps routines and steps that have not reached Sunny through a download', function (): void {
     Saloon::fake([SyncRequest::class => MockResponse::make(routineSnapshot([], []))]);
     $outbox = app(SunnyOutbox::class);
-    $routine = $outbox->queue('routines', 1, ['name' => 'Gym', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'is_active' => true]);
-    $step = $outbox->queue('routine_steps', 1, ['routine_id' => $routine, 'name' => 'Stretch']);
+    $routine = $outbox->queue(SyncedKind::Routines, 1, ['name' => 'Gym', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'is_active' => true]);
+    $step = $outbox->queue(SyncedKind::RoutineSteps, 1, ['routine_id' => $routine, 'name' => 'Stretch']);
 
     app(SunnySync::class)->sync();
 
@@ -182,7 +183,7 @@ it('sends a new step order with a patch to the routine', function (): void {
     $sent = [];
     fakeRoutineSaves($sent);
 
-    app(SunnyOutbox::class)->queue('routines', 1, ['step_order' => [13, 11, 12]], 1);
+    app(SunnyOutbox::class)->queue(SyncedKind::Routines, 1, ['step_order' => [13, 11, 12]], 1);
     app(SunnyWrites::class)->push();
 
     expect($sent)->toBe(['PATCH /teams/family/routines/1 {"step_order":[13,11,12]}'])
@@ -192,11 +193,11 @@ it('sends a new step order with a patch to the routine', function (): void {
 it('keeps a step order queued offline, the latest order replacing an earlier one', function (): void {
     Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 503)]);
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('routines', 1, ['step_order' => [13, 11, 12]], 1);
+    $outbox->queue(SyncedKind::Routines, 1, ['step_order' => [13, 11, 12]], 1);
 
     expect(fn () => app(SunnyWrites::class)->push())->toThrow(Exception::class);
 
-    $outbox->queue('routines', 1, ['step_order' => [12, 13, 11]], 1);
+    $outbox->queue(SyncedKind::Routines, 1, ['step_order' => [12, 13, 11]], 1);
 
     expect(PendingWrite::sole()->only('resource', 'record_id', 'payload', 'error'))->toBe(['resource' => 'routines', 'record_id' => 1, 'payload' => ['step_order' => [12, 13, 11]], 'error' => null]);
 });
@@ -205,9 +206,9 @@ it('waits for a new step to reach Sunny before sending an order that includes it
     $sent = [];
     fakeRoutineSaves($sent);
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('routines', 1, ['name' => 'Lights out'], 2);
-    $step = $outbox->queue('routine_steps', 1, ['routine_id' => 2, 'name' => 'Read a story']);
-    $outbox->queue('routines', 1, ['step_order' => [21, $step, 22]], 2);
+    $outbox->queue(SyncedKind::Routines, 1, ['name' => 'Lights out'], 2);
+    $step = $outbox->queue(SyncedKind::RoutineSteps, 1, ['routine_id' => 2, 'name' => 'Read a story']);
+    $outbox->queue(SyncedKind::Routines, 1, ['step_order' => [21, $step, 22]], 2);
 
     app(SunnyWrites::class)->push();
 
@@ -221,10 +222,10 @@ it('creates a routine and its steps before sending the order they were put in', 
     $sent = [];
     fakeRoutineSaves($sent);
     $outbox = app(SunnyOutbox::class);
-    $routine = $outbox->queue('routines', 1, ['name' => 'Gym', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'is_active' => true]);
-    $stretch = $outbox->queue('routine_steps', 1, ['routine_id' => $routine, 'name' => 'Stretch']);
-    $lift = $outbox->queue('routine_steps', 1, ['routine_id' => $routine, 'name' => 'Lift']);
-    $outbox->queue('routines', 1, ['step_order' => [$lift, $stretch]], $routine);
+    $routine = $outbox->queue(SyncedKind::Routines, 1, ['name' => 'Gym', 'time_of_day' => 'morning', 'frequency' => 'daily', 'weekdays' => null, 'day_of_month' => null, 'is_active' => true]);
+    $stretch = $outbox->queue(SyncedKind::RoutineSteps, 1, ['routine_id' => $routine, 'name' => 'Stretch']);
+    $lift = $outbox->queue(SyncedKind::RoutineSteps, 1, ['routine_id' => $routine, 'name' => 'Lift']);
+    $outbox->queue(SyncedKind::Routines, 1, ['step_order' => [$lift, $stretch]], $routine);
 
     app(SunnyWrites::class)->push();
 

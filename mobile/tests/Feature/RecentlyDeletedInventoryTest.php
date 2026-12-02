@@ -250,7 +250,7 @@ it('sends an edit made after restoring once the restore is through', function ()
     seedDeletedSunnyItems();
     $outbox = app(SunnyOutbox::class);
     $outbox->restore(1, 22);
-    $outbox->queue('items', 1, ['name' => 'Floor pump', 'type' => 'item', 'parent_id' => 6, 'metadata' => null], 22);
+    $outbox->queue(SyncedKind::Items, 1, ['name' => 'Floor pump', 'type' => 'item', 'parent_id' => 6, 'metadata' => null], 22);
     $sent = [];
     Saloon::fake([
         RestoreItemRequest::class => function (PendingRequest $pending) use (&$sent): MockResponse {
@@ -275,7 +275,7 @@ it('sends an edit made after restoring once the restore is through', function ()
 it('restores a thing whose deletion never left the phone without deleting it on Sunny', function () {
     Saloon::fake([RestoreItemRequest::class => MockResponse::make([], 404), DeleteRecordRequest::class => MockResponse::make([], 204)]);
     $outbox = app(SunnyOutbox::class);
-    $outbox->delete('items', 1, 10);
+    $outbox->delete(SyncedKind::Items, 1, 10);
 
     Native::visit('/inventory/deleted')->assertSee('Camping tent')->tap('deleted-restore-10');
     app(SunnyWrites::class)->push();
@@ -374,7 +374,7 @@ it('deletes on Sunny first when the thing was deleted forever before its deletio
         },
     ]);
     $outbox = app(SunnyOutbox::class);
-    $outbox->delete('items', 1, 10);
+    $outbox->delete(SyncedKind::Items, 1, 10);
     $outbox->forceDelete(1, 10);
 
     app(SunnyWrites::class)->push();

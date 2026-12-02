@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use UnexpectedValueException;
 
 class SunnyOutbox
 {
@@ -27,23 +26,23 @@ class SunnyOutbox
      *
      * @return int The local record's id, negative until Sunny confirms a new record.
      */
-    public function queue(string $resource, int $teamId, array $payload, ?int $id = null, ?string $photoPath = null): int
+    public function queue(SyncedKind $kind, int $teamId, array $payload, ?int $id = null, ?string $photoPath = null): int
     {
-        $this->ensureRecordInTeam($resource, $teamId, $id);
-        $model = SunnyStore::model($resource);
-        if ($owner = SunnyStore::owner($resource)) {
-            [$ownerType, $ownerKey] = $owner;
+        $this->ensureRecordInTeam($kind, $teamId, $id);
+        $model = $kind->model();
+        if ($owner = $kind->owner()) {
+            [$ownerKind, $ownerKey] = $owner;
             $payload[$ownerKey] = $id === null ? ($payload[$ownerKey] ?? null) : $model::query()->whereKey($id)->value($ownerKey);
-            if (! SunnyStore::inTeam($ownerType, $teamId)->whereKey($payload[$ownerKey])->exists()) {
-                $noun = match ($ownerType) {
-                    'checklists' => 'list',
-                    'items' => 'thing',
+            if (! $ownerKind->inTeam($teamId)->whereKey($payload[$ownerKey])->exists()) {
+                $noun = match ($ownerKind) {
+                    SyncedKind::Checklists => 'list',
+                    SyncedKind::Items => 'thing',
                     default => 'routine',
                 };
                 $this->gone($ownerKey, "This {$noun} is no longer available.");
             }
         }
-        if ($resource === 'items' && ($payload['parent_id'] ?? null) !== null) {
+        if ($kind === SyncedKind::Items && ($payload['parent_id'] ?? null) !== null) {
             if (! Item::forCurrentServer()->where('team_id', $teamId)->whereKey($payload['parent_id'])->exists()) {
                 throw ValidationException::withMessages(['parent_id' => 'That place isn’t in this team.']);
             }
@@ -58,10 +57,10 @@ class SunnyOutbox
             $photoPath = $this->keepPhoto($photoPath);
         }
 
-        return DB::transaction(function () use ($resource, $teamId, $payload, $id, $photoPath, $model): int {
-            $record = $id === null ? $this->newRecord($resource, $teamId, $payload) : $model::query()->findOrFail($id);
-            $record->fill([...Arr::only($payload, SunnyStore::editableFields($resource)), 'updated_at' => now()]);
-            if ($resource === 'item_photos' && $photoPath !== null) {
+        return DB::transaction(function () use ($kind, $teamId, $payload, $id, $photoPath, $model): int {
+            $record = $id === null ? $this->newRecord($kind, $teamId, $payload) : $model::query()->findOrFail($id);
+            $record->fill([...Arr::only($payload, $kind->editableFields()), 'updated_at' => now()]);
+            if ($kind === SyncedKind::ItemPhotos && $photoPath !== null) {
                 $record->url = $photoPath;
                 $record->thumb_url = null;
                 $record->thumb_path = null;
@@ -69,8 +68,8 @@ class SunnyOutbox
                 $record->photo_url = $photoPath;
                 $record->thumb_url = null;
                 $record->thumb_path = null;
-            } elseif ($resource === 'recipes' && $id === null && ($payload['parent_id'] ?? null) !== null) {
-                $record->fill(SunnyStore::inTeam('recipes', $teamId)->find($payload['parent_id'])?->only(['photo_url', 'thumb_url', 'thumb_path']) ?? []);
+            } elseif ($kind === SyncedKind::Recipes && $id === null && ($payload['parent_id'] ?? null) !== null) {
+                $record->fill(SyncedKind::Recipes->inTeam($teamId)->find($payload['parent_id'])?->only(['photo_url', 'thumb_url', 'thumb_path']) ?? []);
             }
             if (array_key_exists('completed', $payload)) {
                 $record->completed_at = $payload['completed'] ? ($record->completed_at ?? now()) : null;
@@ -78,12 +77,12 @@ class SunnyOutbox
             }
             $record->save();
 
-            if ($resource === 'routines' && $id !== null) {
+            if ($kind === SyncedKind::Routines && $id !== null) {
                 RoutineOccurrence::query()->where('routine_id', $id)->whereDate('due_on', '>=', today())->update(Arr::only($record->getAttributes(), ['name', 'time_of_day']));
             }
 
-            $write = PendingWrite::query()->for($resource, $record->id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => $resource, 'record_id' => $record->id, 'team_id' => $teamId,
+            $write = PendingWrite::query()->for($kind, $record->id)->first() ?? new PendingWrite([
+                'server' => SunnyStore::server(), 'resource' => $kind->value, 'record_id' => $record->id, 'team_id' => $teamId,
                 'client_uuid' => $id === null ? (string) Str::uuid() : null, 'payload' => [], 'version' => 0,
             ]);
             $removePhoto = $photoPath === null && (($write->payload['remove_photo'] ?? false) || ($payload['remove_photo'] ?? false));
@@ -98,21 +97,21 @@ class SunnyOutbox
         });
     }
 
-    public function delete(string $resource, int $teamId, int $id): void
+    public function delete(SyncedKind $kind, int $teamId, int $id): void
     {
-        $this->ensureRecordInTeam($resource, $teamId, $id);
+        $this->ensureRecordInTeam($kind, $teamId, $id);
 
-        DB::transaction(function () use ($resource, $teamId, $id): void {
+        DB::transaction(function () use ($kind, $teamId, $id): void {
             if ($id < 0) {
-                $this->discard($resource, $id);
+                $this->discard($kind, $id);
 
                 return;
             }
 
-            $record = SunnyStore::model($resource)::query()->findOrFail($id);
-            $ownerKey = SunnyStore::owner($resource)[1] ?? null;
-            $write = PendingWrite::query()->for($resource, $id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => $resource, 'record_id' => $id, 'team_id' => $teamId, 'version' => 0,
+            $record = $kind->model()::query()->findOrFail($id);
+            $ownerKey = $kind->owner()[1] ?? null;
+            $write = PendingWrite::query()->for($kind, $id)->first() ?? new PendingWrite([
+                'server' => SunnyStore::server(), 'resource' => $kind->value, 'record_id' => $id, 'team_id' => $teamId, 'version' => 0,
             ]);
             $write->fill([
                 'payload' => $ownerKey !== null ? [$ownerKey => $record->{$ownerKey}] : [],
@@ -124,20 +123,20 @@ class SunnyOutbox
             ])->save();
             $record->delete();
 
-            if (SunnyStore::children($resource) !== null) {
-                $this->forgetChildren($resource, $id, keepSynced: $resource === 'items');
+            if ($kind->children() !== null) {
+                $this->forgetChildren($kind, $id, keepSynced: $kind->keepsDeleted());
             }
 
-            if ($resource === 'items') {
+            if ($kind === SyncedKind::Items) {
                 Item::query()->forCurrentServer()->where('parent_id', $id)->update(['parent_id' => null]);
-                $this->rewritePendingReference($resource, 'parent_id', $id, null);
+                $this->rewritePendingReference($kind, 'parent_id', $id, null);
             }
 
-            if ($resource === 'routines') {
+            if ($kind === SyncedKind::Routines) {
                 $this->forgetRoutineOccurrences($id);
             }
 
-            if ($resource === 'checklists') {
+            if ($kind === SyncedKind::Checklists) {
                 PendingWrite::query()->forCurrentServer()->whereIn('resource', ['checklist_clears', 'checklist_resets'])->where('record_id', $id)->delete();
             }
         });
@@ -155,8 +154,8 @@ class SunnyOutbox
             $item->updated_at = now();
             $item->restore();
 
-            $write = PendingWrite::query()->for('items', $item->id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => 'items', 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
+            $write = PendingWrite::query()->for(SyncedKind::Items, $item->id)->first() ?? new PendingWrite([
+                'server' => SunnyStore::server(), 'resource' => SyncedKind::Items->value, 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
             ]);
             $write->fill([
                 'payload' => ['restore' => true],
@@ -176,8 +175,8 @@ class SunnyOutbox
         $item = $this->deletedItem($teamId, $id);
 
         DB::transaction(function () use ($item, $teamId): void {
-            $write = PendingWrite::query()->for('items', $item->id)->first() ?? new PendingWrite([
-                'server' => SunnyStore::server(), 'resource' => 'items', 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
+            $write = PendingWrite::query()->for(SyncedKind::Items, $item->id)->first() ?? new PendingWrite([
+                'server' => SunnyStore::server(), 'resource' => SyncedKind::Items->value, 'record_id' => $item->id, 'team_id' => $teamId, 'version' => 0,
             ]);
             $unsentDelete = $write->exists && $write->deletes;
             $write->fill([
@@ -189,9 +188,9 @@ class SunnyOutbox
                 'error' => null,
             ])->save();
 
-            $this->forgetChildren('items', $item->id);
+            $this->forgetChildren(SyncedKind::Items, $item->id);
             Item::withTrashed()->forCurrentServer()->where('parent_id', $item->id)->update(['parent_id' => null]);
-            $this->rewritePendingReference('items', 'parent_id', $item->id, null);
+            $this->rewritePendingReference(SyncedKind::Items, 'parent_id', $item->id, null);
             $item->forceDelete();
         });
 
@@ -225,13 +224,13 @@ class SunnyOutbox
 
     public function clearCompleted(int $teamId, int $checklistId): void
     {
-        $this->ensureRecordInTeam('checklists', $teamId, $checklistId);
+        $this->ensureRecordInTeam(SyncedKind::Checklists, $teamId, $checklistId);
 
         DB::transaction(function () use ($teamId, $checklistId): void {
-            $pending = PendingWrite::query()->forCurrentServer()->where('resource', 'checklist_items')->pluck('record_id');
+            $pending = PendingWrite::query()->forCurrentServer()->where('resource', SyncedKind::ChecklistItems)->pluck('record_id');
 
             foreach (ChecklistItem::query()->where('checklist_id', $checklistId)->whereNotNull('completed_at')->get() as $item) {
-                $pending->contains($item->id) ? $this->delete('checklist_items', $teamId, $item->id) : $item->delete();
+                $pending->contains($item->id) ? $this->delete(SyncedKind::ChecklistItems, $teamId, $item->id) : $item->delete();
             }
 
             $this->queueChecklistAction('checklist_clears', $teamId, $checklistId);
@@ -240,13 +239,13 @@ class SunnyOutbox
 
     public function resetChecklist(int $teamId, int $checklistId): void
     {
-        $this->ensureRecordInTeam('checklists', $teamId, $checklistId);
+        $this->ensureRecordInTeam(SyncedKind::Checklists, $teamId, $checklistId);
 
         DB::transaction(function () use ($teamId, $checklistId): void {
             $ids = ChecklistItem::query()->where('checklist_id', $checklistId)->pluck('id');
             ChecklistItem::query()->whereKey($ids)->whereNotNull('completed_at')->update(['completed_at' => null, 'completed_by' => null, 'updated_at' => now()]);
 
-            PendingWrite::query()->forCurrentServer()->where('resource', 'checklist_items')->whereIn('record_id', $ids)->get()
+            PendingWrite::query()->forCurrentServer()->where('resource', SyncedKind::ChecklistItems)->whereIn('record_id', $ids)->get()
                 ->filter(fn (PendingWrite $write): bool => ($write->payload['completed'] ?? false) === true)
                 ->each(fn (PendingWrite $write) => $write->update(['payload' => [...$write->payload, 'completed' => false], 'version' => $write->version + 1]));
 
@@ -257,24 +256,24 @@ class SunnyOutbox
     /**
      * Throw away a record's queued change. A record Sunny has never seen goes with it: anything inside it moves to the top level, and a list's items are dropped.
      */
-    public function discard(string $resource, int $id): void
+    public function discard(SyncedKind|string $kind, int $id): void
     {
-        DB::transaction(function () use ($resource, $id): void {
-            PendingWrite::query()->for($resource, $id)->delete();
+        DB::transaction(function () use ($kind, $id): void {
+            PendingWrite::query()->for($kind, $id)->delete();
 
             if ($id >= 0) {
                 return;
             }
 
-            SunnyStore::stored($resource)->whereKey($id)->forceDelete();
+            $kind->stored()->whereKey($id)->forceDelete();
 
-            if (SunnyStore::children($resource) !== null) {
-                $this->forgetChildren($resource, $id);
+            if ($kind->children() !== null) {
+                $this->forgetChildren($kind, $id);
             }
 
-            if (in_array($resource, ['recipes', 'items'], true)) {
-                SunnyStore::stored($resource)->where('parent_id', $id)->update(['parent_id' => null]);
-                $this->rewritePendingReference($resource, 'parent_id', $id, null);
+            if (in_array('parent_id', $kind->references(), true)) {
+                $kind->stored()->where('parent_id', $id)->update(['parent_id' => null]);
+                $this->rewritePendingReference($kind, 'parent_id', $id, null);
             }
         });
     }
@@ -282,32 +281,28 @@ class SunnyOutbox
     /**
      * Point a new record, its children, and anything queued for them at the id Sunny assigned it.
      */
-    public function adoptServerId(string $resource, int $localId, int $serverId): void
+    public function adoptServerId(SyncedKind $kind, int $localId, int $serverId): void
     {
-        $model = SunnyStore::model($resource);
-        SunnyStore::stored($resource)->whereKey($serverId)->forceDelete();
-        $model::query()->whereKey($localId)->update(['id' => $serverId, 'local_id' => $localId]);
-        PendingWrite::query()->for($resource, $localId)->update(['record_id' => $serverId]);
+        $kind->stored()->whereKey($serverId)->forceDelete();
+        $kind->model()::query()->whereKey($localId)->update(['id' => $serverId, 'local_id' => $localId]);
+        PendingWrite::query()->for($kind, $localId)->update(['record_id' => $serverId]);
 
-        if ($children = SunnyStore::children($resource)) {
-            [$childType, $childKey] = $children;
-            SunnyStore::model($childType)::query()->where($childKey, $localId)->update([$childKey => $serverId]);
-            $this->rewritePendingReference($childType, $childKey, $localId, $serverId);
+        if ($children = $kind->children()) {
+            [$childKind, $childKey] = $children;
+            $childKind->model()::query()->where($childKey, $localId)->update([$childKey => $serverId]);
+            $this->rewritePendingReference($childKind, $childKey, $localId, $serverId);
         }
 
-        if (in_array($resource, ['recipes', 'items'], true)) {
-            SunnyStore::stored($resource)->where('parent_id', $localId)->update(['parent_id' => $serverId]);
-            $this->rewritePendingReference($resource, 'parent_id', $localId, $serverId);
+        if (in_array('parent_id', $kind->references(), true)) {
+            $kind->stored()->where('parent_id', $localId)->update(['parent_id' => $serverId]);
+            $this->rewritePendingReference($kind, 'parent_id', $localId, $serverId);
         }
 
-        [$ownerType, $orderKey] = match ($resource) {
-            'item_photos' => ['items', 'photo_order'],
-            'routine_steps' => ['routines', 'step_order'],
-            default => [null, null],
-        };
+        $ownerKind = $kind->owner()[0] ?? null;
+        $orderKey = $ownerKind?->orderKey();
 
-        if ($ownerType !== null) {
-            PendingWrite::query()->forCurrentServer()->where('resource', $ownerType)->get()
+        if ($orderKey !== null) {
+            PendingWrite::query()->forCurrentServer()->where('resource', $ownerKind)->get()
                 ->filter(fn (PendingWrite $write): bool => in_array($localId, $write->payload[$orderKey] ?? [], true))
                 ->each(fn (PendingWrite $write) => $write->update(['payload' => [
                     ...$write->payload,
@@ -319,18 +314,18 @@ class SunnyOutbox
     /**
      * @return array{error: string|null}|null Null when nothing is waiting to reach Sunny.
      */
-    public function status(string $resource, int $id): ?array
+    public function status(SyncedKind $kind, int $id): ?array
     {
-        $write = PendingWrite::query()->for($resource, $id)->first();
+        $write = PendingWrite::query()->for($kind, $id)->first();
 
         return $write === null ? null : ['error' => $write->error];
     }
 
-    public function teamOf(string $resource, int $id): int
+    public function teamOf(SyncedKind $kind, int $id): int
     {
-        $record = SunnyStore::model($resource)::query()->where('server', SunnyStore::server())->find($id)
+        $record = $kind->model()::query()->where('server', SunnyStore::server())->find($id)
             ?? $this->gone('record', 'This is no longer available.');
-        $owner = SunnyStore::owner($resource);
+        $owner = $kind->owner();
 
         return $owner === null ? $record->team_id : $this->teamOf($owner[0], $record->{$owner[1]});
     }
@@ -347,7 +342,7 @@ class SunnyOutbox
     {
         $inUse = PendingWrite::query()->pluck('photo_path')
             ->merge(Item::withTrashed()->pluck('photo_url'))
-            ->merge(SunnyStore::model('recipes')::query()->pluck('photo_url'))
+            ->merge(SyncedKind::Recipes->model()::query()->pluck('photo_url'))
             ->merge(ItemPhoto::query()->pluck('url'))
             ->filter()->flip();
 
@@ -379,13 +374,12 @@ class SunnyOutbox
         return min(0, (int) $model::query()->min('id'), (int) $model::query()->min('local_id')) - 1;
     }
 
-    private function ensureRecordInTeam(string $resource, int $teamId, ?int $id): void
+    private function ensureRecordInTeam(SyncedKind $kind, int $teamId, ?int $id): void
     {
-        throw_unless(in_array($resource, ['recipes', 'items', 'item_photos', 'checklists', 'checklist_items', 'routines', 'routine_steps'], true), UnexpectedValueException::class);
         if (! Team::query()->where('server', SunnyStore::server())->whereKey($teamId)->exists()) {
             throw ValidationException::withMessages(['team' => SunnySyncCoordinator::REFRESH_ADVICE]);
         }
-        if ($id !== null && ! SunnyStore::inTeam($resource, $teamId)->whereKey($id)->exists()) {
+        if ($id !== null && ! $kind->inTeam($teamId)->whereKey($id)->exists()) {
             $this->gone('record', 'This is no longer available.');
         }
     }
@@ -418,12 +412,12 @@ class SunnyOutbox
         }
     }
 
-    private function newRecord(string $resource, int $teamId, array $payload): Model
+    private function newRecord(SyncedKind $kind, int $teamId, array $payload): Model
     {
-        $model = SunnyStore::model($resource);
+        $model = $kind->model();
         $record = new $model(['id' => $this->nextLocalId($model), 'server' => SunnyStore::server(), 'created_at' => now()]);
 
-        if ($owner = SunnyStore::owner($resource)) {
+        if ($owner = $kind->owner()) {
             $record->position = (int) $model::query()->where($owner[1], $payload[$owner[1]])->max('position') + 1;
         } else {
             $record->team_id = $teamId;
@@ -432,13 +426,13 @@ class SunnyOutbox
         return $record;
     }
 
-    private function forgetChildren(string $resource, int $id, bool $keepSynced = false): void
+    private function forgetChildren(SyncedKind $kind, int $id, bool $keepSynced = false): void
     {
-        [$childType, $childKey] = SunnyStore::children($resource);
-        $model = SunnyStore::model($childType);
+        [$childKind, $childKey] = $kind->children();
+        $model = $childKind->model();
         $ids = $model::query()->where($childKey, $id)->pluck('id');
 
-        PendingWrite::query()->forCurrentServer()->where('resource', $childType)->get()
+        PendingWrite::query()->forCurrentServer()->where('resource', $childKind)->get()
             ->filter(fn (PendingWrite $write): bool => $ids->contains($write->record_id) || ($write->payload[$childKey] ?? null) === $id)
             ->each->delete();
         $model::query()->whereKey($keepSynced ? $ids->filter(fn (int $childId): bool => $childId < 0) : $ids)->delete();
@@ -454,9 +448,9 @@ class SunnyOutbox
         RoutineOccurrence::query()->whereKey($occurrenceIds)->delete();
     }
 
-    private function rewritePendingReference(string $resource, string $key, int $from, ?int $to): void
+    private function rewritePendingReference(SyncedKind $kind, string $key, int $from, ?int $to): void
     {
-        PendingWrite::query()->forCurrentServer()->where('resource', $resource)->get()
+        PendingWrite::query()->forCurrentServer()->where('resource', $kind)->get()
             ->filter(fn (PendingWrite $write): bool => ($write->payload[$key] ?? null) === $from)
             ->each(fn (PendingWrite $write) => $write->update(['payload' => [...$write->payload, $key => $to]]));
     }

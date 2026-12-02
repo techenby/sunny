@@ -11,6 +11,7 @@ use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\PendingWrite;
 use Illuminate\Support\Facades\DB;
 use Native\Mobile\Testing\Native;
@@ -47,7 +48,7 @@ it('opens Summary on launch once the account is verified', function (): void {
 
 it('stops syncing and keeps queued changes when Sunny asks for a verified email', function (): void {
     DB::table('sunny_accounts')->update(['email_verified_at' => now()]);
-    app(SunnyOutbox::class)->queue('checklists', 1, ['name' => 'Hardware store', 'type' => 'shopping']);
+    app(SunnyOutbox::class)->queue(SyncedKind::Checklists, 1, ['name' => 'Hardware store', 'type' => 'shopping']);
     Saloon::fake([
         SaveRecordRequest::class => MockResponse::make(['message' => 'Verify your email address to keep using SunnyHome.', 'email_verification_required' => true], 423),
     ]);
@@ -101,7 +102,7 @@ it('moves on by itself when the email was verified on the web', function (): voi
 });
 
 it('signs out when the background check finds the saved login was revoked', function (): void {
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup'], 1);
     Saloon::fake([GetUserRequest::class => MockResponse::make([], 401)]);
 
     Native::visit('/verify-email')->assertReplacedStackWith('/');
@@ -111,7 +112,7 @@ it('signs out when the background check finds the saved login was revoked', func
 });
 
 it('sends changes queued before a revoked login once the same person signs back in', function (): void {
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup'], 1);
     Saloon::fake([GetUserRequest::class => MockResponse::make([], 401)]);
     Native::visit('/verify-email')->assertReplacedStackWith('/');
 
@@ -134,7 +135,7 @@ it('sends changes queued before a revoked login once the same person signs back 
 });
 
 it('drops changes queued before a revoked login when someone else signs in on the phone', function (): void {
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup'], 1);
     Saloon::fake([GetUserRequest::class => MockResponse::make([], 401)]);
     Native::visit('/verify-email')->assertReplacedStackWith('/');
 

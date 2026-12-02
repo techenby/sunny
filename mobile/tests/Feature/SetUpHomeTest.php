@@ -12,6 +12,7 @@ use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\Requests\SyncRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
 use App\Models\Item;
@@ -205,7 +206,7 @@ it('skips set-up without creating anything', function (): void {
 
 it('sends waiting places before marking onboarding done when Summary retries', function (bool $online): void {
     Onboarding::begin(42)->update(['set_up_at' => now()]);
-    app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Garage', 'type' => ItemType::Location->value, 'parent_id' => null, 'metadata' => null]);
+    app(SunnyOutbox::class)->queue(SyncedKind::Items, 1, ['name' => 'Garage', 'type' => ItemType::Location->value, 'parent_id' => null, 'metadata' => null]);
     $sunny = Saloon::fake([
         SaveRecordRequest::class => $online
             ? MockResponse::make(['data' => [

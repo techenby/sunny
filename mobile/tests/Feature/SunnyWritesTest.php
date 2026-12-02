@@ -7,6 +7,7 @@ use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySync;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\PendingWrite;
 use App\Models\Recipe;
@@ -108,7 +109,7 @@ it('stores fields the save response leaves out as empty locally', function (): v
 it('uploads a photo with method spoofing and retains metadata keys', function (): void {
     $photo = UploadedFile::fake()->image('photo.jpg');
     Saloon::fake([SaveRecordRequest::class => MockResponse::make(['data' => Item::find(1)->toArray()])]);
-    app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Kitchen', 'type' => 'location', 'metadata' => ['size[inches]' => '12']], 1, $photo->getPathname());
+    app(SunnyOutbox::class)->queue(SyncedKind::Items, 1, ['name' => 'Kitchen', 'type' => 'location', 'metadata' => ['size[inches]' => '12']], 1, $photo->getPathname());
     app(SunnyWrites::class)->push();
     Saloon::assertSent(function (SaveRecordRequest $request) use ($photo): bool {
         expect($request->getMethod())->toBe(Method::POST);
@@ -176,8 +177,8 @@ it('keeps a refused change when discarding it is cancelled', function (): void {
 it('discards a refused new item, moving what was put inside it to the top level', function (): void {
     Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 403)]);
     $outbox = app(SunnyOutbox::class);
-    $shelf = $outbox->queue('items', 1, ['name' => 'Shelf', 'type' => 'bin', 'parent_id' => null, 'metadata' => null]);
-    $outbox->queue('items', 1, ['name' => 'Hammer', 'type' => 'item', 'parent_id' => $shelf, 'metadata' => null]);
+    $shelf = $outbox->queue(SyncedKind::Items, 1, ['name' => 'Shelf', 'type' => 'bin', 'parent_id' => null, 'metadata' => null]);
+    $outbox->queue(SyncedKind::Items, 1, ['name' => 'Hammer', 'type' => 'item', 'parent_id' => $shelf, 'metadata' => null]);
     app(SunnyWrites::class)->push();
 
     Native::visit('/inventory/'.$shelf)->tap('item-sync-discard')
@@ -196,9 +197,9 @@ it('sends a new item only after the new item it is inside has an id', function (
         return MockResponse::make(['data' => [...$request->body()->all(), 'id' => $nextId++, 'team_id' => 1]], 201);
     }]);
     $outbox = app(SunnyOutbox::class);
-    $hammer = $outbox->queue('items', 1, ['name' => 'Hammer', 'type' => 'item', 'parent_id' => null, 'metadata' => null]);
-    $shelf = $outbox->queue('items', 1, ['name' => 'Shelf', 'type' => 'bin', 'parent_id' => null, 'metadata' => null]);
-    $outbox->queue('items', 1, ['name' => 'Hammer', 'type' => 'item', 'parent_id' => $shelf, 'metadata' => null], $hammer);
+    $hammer = $outbox->queue(SyncedKind::Items, 1, ['name' => 'Hammer', 'type' => 'item', 'parent_id' => null, 'metadata' => null]);
+    $shelf = $outbox->queue(SyncedKind::Items, 1, ['name' => 'Shelf', 'type' => 'bin', 'parent_id' => null, 'metadata' => null]);
+    $outbox->queue(SyncedKind::Items, 1, ['name' => 'Hammer', 'type' => 'item', 'parent_id' => $shelf, 'metadata' => null], $hammer);
 
     app(SunnyWrites::class)->push();
 
@@ -209,10 +210,10 @@ it('sends a new item only after the new item it is inside has an id', function (
 
 it('sends an edit made while the new record was being created as a follow-up update', function (): void {
     $outbox = app(SunnyOutbox::class);
-    $id = $outbox->queue('recipes', 1, ['name' => 'Soup']);
+    $id = $outbox->queue(SyncedKind::Recipes, 1, ['name' => 'Soup']);
     Saloon::fake([SaveRecordRequest::class => function (PendingRequest $request) use ($outbox, $id): MockResponse {
         if ($request->getMethod() === Method::POST) {
-            $outbox->queue('recipes', 1, ['name' => 'Tomato soup'], $id);
+            $outbox->queue(SyncedKind::Recipes, 1, ['name' => 'Tomato soup'], $id);
         }
 
         return MockResponse::make(['data' => [...Recipe::find(1)->toArray(), 'id' => 90, 'name' => $request->body()->get('name')]]);
@@ -229,8 +230,8 @@ it('sends an edit made while the new record was being created as a follow-up upd
 it('folds a second edit into the change still waiting, keeping an earlier photo removal', function (): void {
     Recipe::find(1)->update(['photo_url' => 'https://sunny.example/photo.jpg']);
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('recipes', 1, ['name' => 'First', 'remove_photo' => true], 1);
-    $outbox->queue('recipes', 1, ['notes' => 'Second', 'remove_photo' => false], 1);
+    $outbox->queue(SyncedKind::Recipes, 1, ['name' => 'First', 'remove_photo' => true], 1);
+    $outbox->queue(SyncedKind::Recipes, 1, ['notes' => 'Second', 'remove_photo' => false], 1);
 
     expect(PendingWrite::sole()->payload)->toBe(['name' => 'First', 'remove_photo' => true, 'notes' => 'Second'])
         ->and(Recipe::find(1)->only('name', 'notes', 'photo_url'))->toBe(['name' => 'First', 'notes' => 'Second', 'photo_url' => null]);
@@ -238,7 +239,7 @@ it('folds a second edit into the change still waiting, keeping an earlier photo 
 
 it('retries a new record with the same client id so Sunny can spot the repeat', function (): void {
     Saloon::fake([SaveRecordRequest::class => MockResponse::make([], 503)]);
-    $id = app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup']);
+    $id = app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup']);
     $uuid = PendingWrite::sole()->client_uuid;
     expect(fn () => app(SunnyWrites::class)->push())->toThrow(RequestException::class);
 
@@ -250,8 +251,8 @@ it('retries a new record with the same client id so Sunny can spot the repeat', 
 });
 
 it('keeps queued changes when a download lands before they are sent', function (): void {
-    $id = app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup']);
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Local edit'], 2);
+    $id = app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup']);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Local edit'], 2);
     $uuid = PendingWrite::firstWhere('record_id', $id)->client_uuid;
     $snapshot = [
         'teams' => [['id' => 1, 'name' => 'Family', 'slug' => 'family']],

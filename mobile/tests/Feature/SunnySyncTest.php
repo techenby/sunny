@@ -12,6 +12,7 @@ use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySync;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\PendingWrite;
 use App\Models\Recipe;
@@ -309,7 +310,7 @@ it('only runs a scheduled sync when local data is stale', function (): void {
 
 it('runs a scheduled sync while changes are waiting even when local data is fresh', function (): void {
     seedSunnyData();
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup'], 1);
     Saloon::fake([
         SaveRecordRequest::class => MockResponse::make(['data' => [...Recipe::find(1)->toArray(), 'name' => 'Soup']]),
         SyncRequest::class => MockResponse::make($this->snapshot),
@@ -387,7 +388,7 @@ it('lets a new login start a background sync after an earlier sync failed', func
 it('clears the previous account data on login or logout but keeps it on token refresh', function (string $action): void {
     seedSunnyData();
     app(SunnyStore::class)->rememberAccount(5);
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup'], 1);
     Saloon::fake([
         CreateTokenRequest::class => MockResponse::make(['id' => 5, 'token' => 'new-token']),
         LogoutRequest::class => MockResponse::make([], 204),
@@ -411,7 +412,7 @@ it('sends changes kept through signing out once the same account signs back in',
     $photo = UploadedFile::fake()->image('photo.jpg');
     Saloon::fake([GetUserRequest::class => MockResponse::make(['data' => ['id' => 5]])]);
     Native::visit('/')->assertReplacedWith('/dashboard');
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1, $photo->getPathname());
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup'], 1, $photo->getPathname());
     Saloon::fake([LogoutRequest::class => MockResponse::make([], 204), CreateTokenRequest::class => MockResponse::make(['id' => 5, 'token' => 'new-token'])]);
     app(SunnyAuth::class)->logout();
     app(SunnyAuth::class)->login('person@example.com', 'password', 'phone');
@@ -432,7 +433,7 @@ it('drops kept changes when a different or unknown account signs in', function (
     seedSunnyData();
     app(SunnyStore::class)->rememberAccount(5);
     $photo = UploadedFile::fake()->image('photo.jpg');
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1, $photo->getPathname());
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup'], 1, $photo->getPathname());
     $keptPhoto = PendingWrite::sole()->photo_path;
     Saloon::fake([LogoutRequest::class => MockResponse::make([], 204), CreateTokenRequest::class => MockResponse::make([...$login, 'token' => 'new-token'])]);
     app(SunnyAuth::class)->logout();
@@ -448,7 +449,7 @@ it('drops kept changes when a different or unknown account signs in', function (
 
 it('drops kept changes when the account that signs in cannot reach their team', function (): void {
     seedSunnyData();
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Soup'], 1);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Soup'], 1);
     Saloon::fake([LogoutRequest::class => MockResponse::make([], 204)]);
     app(SunnyAuth::class)->logout();
 

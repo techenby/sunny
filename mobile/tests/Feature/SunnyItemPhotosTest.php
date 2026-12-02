@@ -194,8 +194,8 @@ it('holds back a new order until the photos in it are uploaded, and drops ones S
     app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0)]));
     $outbox = app(SunnyOutbox::class);
     $file = UploadedFile::fake()->image('huge.jpg');
-    $refused = $outbox->queue('item_photos', 1, ['item_id' => 3], null, $file->getPathname());
-    $outbox->queue('items', 1, ['photo_order' => [$refused, 501]], 3);
+    $refused = $outbox->queue(SyncedKind::ItemPhotos, 1, ['item_id' => 3], null, $file->getPathname());
+    $outbox->queue(SyncedKind::Items, 1, ['photo_order' => [$refused, 501]], 3);
 
     $sent = [];
     Saloon::fake([
@@ -219,9 +219,9 @@ it('forgets queued photos when their item is deleted, keeping the synced ones fo
     app(SunnyStore::class)->saveRecord(SyncedKind::Items, sunnyItemWithPhotos(3, [sunnyPhoto(501, 3, 0)]));
     $outbox = app(SunnyOutbox::class);
     $file = UploadedFile::fake()->image('front.jpg');
-    $outbox->queue('item_photos', 1, ['item_id' => 3], null, $file->getPathname());
+    $outbox->queue(SyncedKind::ItemPhotos, 1, ['item_id' => 3], null, $file->getPathname());
 
-    $outbox->delete('items', 1, 3);
+    $outbox->delete(SyncedKind::Items, 1, 3);
 
     expect(ItemPhoto::query()->where('item_id', 3)->pluck('id')->all())->toBe([501])
         ->and(PendingWrite::query()->pluck('resource')->all())->toBe(['items']);
