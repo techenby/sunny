@@ -14,7 +14,8 @@ trait CallsTheServer
      */
     protected function callServer(Closure $call, ?Closure $hasUnsent = null, bool $flush = true): ServerResult
     {
-        $result = app(ServerActions::class)->run($call, $hasUnsent, $flush, $this->refreshLocalSyncedData(...));
+        $refresh = method_exists($this, 'refreshLocalSyncedData') ? $this->refreshLocalSyncedData(...) : null;
+        $result = app(ServerActions::class)->run($call, $hasUnsent, $flush, $refresh);
 
         match ($result->redirectTo) {
             null => null,
