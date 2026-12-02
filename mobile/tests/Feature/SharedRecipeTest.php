@@ -223,6 +223,20 @@ it('explains when Sunny refuses to save', function (): void {
     seedSunnyData();
     Saloon::fake([
         GetSharedRecipeRequest::class => MockResponse::make(['data' => sharedRecipePayload()]),
+        SaveSharedRecipeRequest::class => MockResponse::make(['message' => 'No'], 500),
+    ]);
+
+    Native::visit('/recipes/shared/'.SHARE_TOKEN)
+        ->tap('shared-recipe-save')
+        ->assertSee('Couldn’t save')
+        ->assertSee('The server couldn’t save it right now. Nothing’s been saved yet.')
+        ->assertSee('Try again');
+});
+
+it('says when the person can’t add recipes to the team', function (): void {
+    seedSunnyData();
+    Saloon::fake([
+        GetSharedRecipeRequest::class => MockResponse::make(['data' => sharedRecipePayload()]),
         SaveSharedRecipeRequest::class => MockResponse::make(['message' => 'No'], 403),
     ]);
 
