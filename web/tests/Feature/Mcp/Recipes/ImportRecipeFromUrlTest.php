@@ -77,6 +77,8 @@ test('it requires a valid url', function () {
 });
 
 test('it refuses imports after 30 in a minute', function () {
+    $this->freezeTime();
+
     Http::fake(['example.com/*' => Http::response('<html><body>No recipes here.</body></html>')]);
 
     $user = User::factory()->create();

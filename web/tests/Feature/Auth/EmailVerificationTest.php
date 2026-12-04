@@ -14,7 +14,11 @@ test('email verification screen can be rendered', function () {
 
     $response = $this->actingAs($user)->get(route('verification.notice'));
 
-    $response->assertOk();
+    $response->assertOk()
+        ->assertSee('Verify your email')
+        ->assertSee($user->email)
+        ->assertSee('data-test="change-email-link"', escape: false)
+        ->assertSee('data-test="logout-button"', escape: false);
 });
 
 test('email can be verified', function () {

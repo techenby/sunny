@@ -7,5 +7,7 @@ test('confirm password screen can be rendered', function () {
 
     $response = $this->actingAs($user)->get(route('password.confirm'));
 
-    $response->assertOk();
+    $response->assertOk()
+        ->assertSee($user->email)
+        ->assertSee('data-test="confirm-password-cancel"', escape: false);
 });
