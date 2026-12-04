@@ -14,21 +14,21 @@ final class Changes
     /** @param class-string $model */
     public function save(string $model, array $fields, ?int $id = null, ?int $teamId = null, ?string $photo = null): int
     {
-        $type = SunnyStore::type($model);
+        $kind = SyncedKind::fromModel($model);
 
         if ($id === null && $teamId === null) {
             throw new LogicException('A new record needs a team.');
         }
 
-        return $this->outbox->queue($type, $id === null ? $teamId : $this->outbox->teamOf($type, $id), $fields, $id, $photo);
+        return $this->outbox->queue($kind, $id === null ? $teamId : $this->outbox->teamOf($kind, $id), $fields, $id, $photo);
     }
 
     /** @param class-string $model */
     public function delete(string $model, int $id): void
     {
-        $type = SunnyStore::type($model);
+        $kind = SyncedKind::fromModel($model);
 
-        $this->outbox->delete($type, $this->outbox->teamOf($type, $id), $id);
+        $this->outbox->delete($kind, $this->outbox->teamOf($kind, $id), $id);
     }
 
     public function restore(int $itemId): Item
@@ -48,29 +48,29 @@ final class Changes
 
     public function clearDone(int $listId): void
     {
-        $this->outbox->clearCompleted($this->outbox->teamOf('checklists', $listId), $listId);
+        $this->outbox->clearCompleted($this->outbox->teamOf(SyncedKind::Checklists, $listId), $listId);
     }
 
     public function uncheckAll(int $listId): void
     {
-        $this->outbox->resetChecklist($this->outbox->teamOf('checklists', $listId), $listId);
+        $this->outbox->resetChecklist($this->outbox->teamOf(SyncedKind::Checklists, $listId), $listId);
     }
 
     /** @param list<int> $itemIds */
     public function recheck(int $listId, array $itemIds): void
     {
-        $teamId = $this->outbox->teamOf('checklists', $listId);
+        $teamId = $this->outbox->teamOf(SyncedKind::Checklists, $listId);
         $this->outbox->discard('checklist_resets', $listId);
 
         foreach ($itemIds as $id) {
-            $this->outbox->queue('checklist_items', $teamId, ['completed' => true], $id);
+            $this->outbox->queue(SyncedKind::ChecklistItems, $teamId, ['completed' => true], $id);
         }
     }
 
     /** @param list<int> $stepIds */
     public function reorderSteps(int $routineId, array $stepIds): void
     {
-        $this->outbox->queue('routines', $this->outbox->teamOf('routines', $routineId), ['step_order' => $stepIds], $routineId);
+        $this->outbox->queue(SyncedKind::Routines, $this->outbox->teamOf(SyncedKind::Routines, $routineId), [SyncedKind::Routines->orderKey() => $stepIds], $routineId);
 
         foreach ($stepIds as $index => $id) {
             RoutineStep::query()->whereKey($id)->update(['position' => $index + 1]);
@@ -83,12 +83,12 @@ final class Changes
      */
     public function arrangePhotos(int $itemId, array $photos, array $removedIds): void
     {
-        $teamId = $this->outbox->teamOf('items', $itemId);
+        $teamId = $this->outbox->teamOf(SyncedKind::Items, $itemId);
         $existing = ItemPhoto::query()->where('item_id', $itemId)->orderBy('position')->orderBy('id')->pluck('id');
 
         foreach ($removedIds as $id) {
             if ($existing->contains($id)) {
-                $this->outbox->delete('item_photos', $teamId, $id);
+                $this->outbox->delete(SyncedKind::ItemPhotos, $teamId, $id);
             }
         }
 
@@ -96,7 +96,7 @@ final class Changes
         $added = [];
 
         foreach ($photos as $photo) {
-            $ids[] = is_int($photo) ? $photo : $added[] = $this->outbox->queue('item_photos', $teamId, ['item_id' => $itemId], null, $photo);
+            $ids[] = is_int($photo) ? $photo : $added[] = $this->outbox->queue(SyncedKind::ItemPhotos, $teamId, ['item_id' => $itemId], null, $photo);
         }
 
         foreach ($ids as $position => $id) {
@@ -104,7 +104,7 @@ final class Changes
         }
 
         if ($ids !== [...$existing->diff($removedIds)->values()->all(), ...$added]) {
-            $this->outbox->queue('items', $teamId, ['photo_order' => $ids], $itemId);
+            $this->outbox->queue(SyncedKind::Items, $teamId, [SyncedKind::Items->orderKey() => $ids], $itemId);
         }
 
         $cover = ItemPhoto::query()->find($ids[0] ?? null);
@@ -119,7 +119,7 @@ final class Changes
     /** @param class-string $model */
     public function discard(string $model, int $id): void
     {
-        $this->outbox->discard(SunnyStore::type($model), $id);
+        $this->outbox->discard(SyncedKind::fromModel($model), $id);
     }
 
     private function currentTeam(): int

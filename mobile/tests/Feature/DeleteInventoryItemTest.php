@@ -2,6 +2,7 @@
 
 use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Testing\Native;
@@ -32,7 +33,7 @@ it('deletes an item once confirmed', function () {
 });
 
 it('moves what was inside a deleted container out of every place, like Sunny does', function () {
-    app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Socket set', 'type' => 'item', 'parent_id' => 7], 9);
+    app(SunnyOutbox::class)->queue(SyncedKind::Items, 1, ['name' => 'Socket set', 'type' => 'item', 'parent_id' => 7], 9);
 
     Native::visit('/inventory/7')
         ->tap('delete-item')
@@ -48,7 +49,7 @@ it('moves what was inside a deleted container out of every place, like Sunny doe
 });
 
 it('deletes an item that never reached Sunny without queueing anything', function () {
-    $id = app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Ladder', 'type' => 'item', 'parent_id' => 6]);
+    $id = app(SunnyOutbox::class)->queue(SyncedKind::Items, 1, ['name' => 'Ladder', 'type' => 'item', 'parent_id' => 6]);
 
     Native::visit('/inventory/'.$id)
         ->tap('delete-item')

@@ -4,6 +4,7 @@ use App\Http\Integrations\Sunny\Requests\DuplicateItemRequest;
 use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\Requests\SyncRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\ItemPhoto;
 use App\Models\PendingWrite;
@@ -218,7 +219,7 @@ it('sends unsent changes before copying, so the copies match', function (): void
             return MockResponse::make(['data' => [[...sunnyCopiesOf(12, 1)[0], 'name' => 'Christmas decorations']]], 201);
         },
     ]);
-    app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Christmas decorations', 'type' => 'bin', 'parent_id' => 11, 'metadata' => null], 12);
+    app(SunnyOutbox::class)->queue(SyncedKind::Items, 1, ['name' => 'Christmas decorations', 'type' => 'bin', 'parent_id' => 11, 'metadata' => null], 12);
 
     Native::visit('/inventory/12')
         ->tap('Make copies')
@@ -236,7 +237,7 @@ it('waits while unsent changes can’t reach Sunny', function (): void {
         SaveRecordRequest::class => MockResponse::make([], 500),
         DuplicateItemRequest::class => MockResponse::make(['data' => sunnyCopiesOf(12, 1)], 201),
     ]);
-    app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Christmas decorations', 'type' => 'bin', 'parent_id' => 11, 'metadata' => null], 12);
+    app(SunnyOutbox::class)->queue(SyncedKind::Items, 1, ['name' => 'Christmas decorations', 'type' => 'bin', 'parent_id' => 11, 'metadata' => null], 12);
 
     Native::visit('/inventory/12')
         ->tap('Make copies')

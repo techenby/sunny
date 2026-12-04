@@ -22,10 +22,10 @@ class SunnyThumbnails
      */
     public function refresh(): void
     {
-        foreach (['items', 'item_photos', 'recipes'] as $type) {
-            SunnyStore::stored($type)->forCurrentServer()->whereNull('thumb_url')->whereNotNull('thumb_path')->update(['thumb_path' => null]);
+        foreach ([SyncedKind::Items, SyncedKind::ItemPhotos, SyncedKind::Recipes] as $kind) {
+            $kind->stored()->forCurrentServer()->whereNull('thumb_url')->whereNotNull('thumb_path')->update(['thumb_path' => null]);
 
-            $missing = SunnyStore::stored($type)->forCurrentServer()->whereNotNull('thumb_url')->get(['id', 'thumb_url', 'thumb_path'])
+            $missing = $kind->stored()->forCurrentServer()->whereNotNull('thumb_url')->get(['id', 'thumb_url', 'thumb_path'])
                 ->reject(fn (Item|ItemPhoto|Recipe $record): bool => $record->thumb_path === self::pathFor($record->thumb_url) && is_file($record->thumb_path));
 
             foreach ($missing->chunk(self::CONCURRENCY) as $chunk) {
@@ -44,7 +44,7 @@ class SunnyThumbnails
                     }
 
                     if (is_file($path)) {
-                        SunnyStore::stored($type)->whereKey($record->id)->update(['thumb_path' => $path]);
+                        $kind->stored()->whereKey($record->id)->update(['thumb_path' => $path]);
                     }
                 }
             }

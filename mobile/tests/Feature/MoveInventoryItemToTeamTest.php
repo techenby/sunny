@@ -6,6 +6,7 @@ use App\Http\Integrations\Sunny\Requests\SyncRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnyTeam;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\PendingWrite;
 use App\Models\Team;
@@ -223,7 +224,7 @@ it('sends unsent changes inside it before moving', function (): void {
             return MockResponse::make(sunnyMovedItem(12, 3, [12, 13, 14]));
         },
     ]);
-    app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Fairy lights', 'type' => 'item', 'parent_id' => 12, 'metadata' => null], 13);
+    app(SunnyOutbox::class)->queue(SyncedKind::Items, 1, ['name' => 'Fairy lights', 'type' => 'item', 'parent_id' => 12, 'metadata' => null], 13);
 
     Native::visit('/inventory/12')
         ->tap('Move to another team')
@@ -242,7 +243,7 @@ it('waits while unsent changes inside it can’t reach Sunny', function (): void
         SaveRecordRequest::class => MockResponse::make([], 500),
         MoveItemRequest::class => MockResponse::make(sunnyMovedItem(12, 3, [12, 13, 14])),
     ]);
-    app(SunnyOutbox::class)->queue('items', 1, ['name' => 'Fairy lights', 'type' => 'item', 'parent_id' => 12, 'metadata' => null], 13);
+    app(SunnyOutbox::class)->queue(SyncedKind::Items, 1, ['name' => 'Fairy lights', 'type' => 'item', 'parent_id' => 12, 'metadata' => null], 13);
 
     Native::visit('/inventory/12')
         ->tap('Move to another team')

@@ -2,6 +2,7 @@
 
 use App\Http\Integrations\Sunny\Requests\ShareRecipeRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Recipe;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request as GuzzleRequest;
@@ -161,7 +162,7 @@ it('explains when Sunny refuses to change the link', function (int $status, stri
 ]);
 
 it('waits for a new recipe to reach Sunny before making a link', function (): void {
-    $id = app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Fresh Bread']);
+    $id = app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Fresh Bread']);
 
     Native::visit('/recipes/'.$id)
         ->tap('Share')

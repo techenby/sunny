@@ -5,6 +5,7 @@ use App\Http\Integrations\Sunny\SunnyConnector;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnyTeam;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\PendingWrite;
 use App\Models\Recipe;
 use App\Models\Team;
@@ -21,7 +22,7 @@ beforeEach(function (): void {
 
 it('deletes the account, forgets everything on the phone and returns to the welcome screen', function (): void {
     Saloon::fake([DeleteAccountRequest::class => MockResponse::make([], 204)]);
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Unsent recipe']);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Unsent recipe']);
 
     Native::visit('/preferences/delete-account', platform: 'ios')
         ->assertNavTitle('Delete account')

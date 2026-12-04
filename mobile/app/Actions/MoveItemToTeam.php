@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Http\Integrations\Sunny\Requests\MoveItemRequest;
 use App\Http\Integrations\Sunny\SunnyAuth;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\Team;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ class MoveItemToTeam
 
         DB::transaction(function () use ($record, $ids, $to): void {
             Item::query()->forCurrentServer()->whereIn('id', $ids)->update(['team_id' => $to->id]);
-            $this->store->saveRecord('items', $record);
+            $this->store->saveRecord(SyncedKind::Items, $record);
         });
 
         return $ids;

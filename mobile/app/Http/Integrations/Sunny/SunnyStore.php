@@ -3,22 +3,15 @@
 namespace App\Http\Integrations\Sunny;
 
 use App\Enums\TeamRole;
-use App\Models\Checklist;
-use App\Models\ChecklistItem;
 use App\Models\Invitation;
-use App\Models\Item;
 use App\Models\ItemPhoto;
 use App\Models\PendingWrite;
-use App\Models\Recipe;
-use App\Models\Routine;
 use App\Models\RoutineOccurrence;
 use App\Models\RoutineOccurrenceStep;
-use App\Models\RoutineStep;
 use App\Models\ScanDraft;
 use App\Models\Team;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -58,25 +51,22 @@ class SunnyStore
                 ($this->personalTeam() ?? Team::query()->where('server', self::server())->orderBy('id')->first())?->update(['is_active' => true]);
             }
 
-            foreach (['recipes', 'items', 'checklists', 'checklist_items', 'routines', 'routine_steps'] as $type) {
-                $model = self::model($type);
-                $pendingIds = $pending->where('resource', $type)->pluck('record_id');
-                $pendingUuids = $pending->where('resource', $type)->pluck('client_uuid')->filter();
-                $owner = self::owner($type);
-                [$ownerKey, $ownerIds] = $owner !== null ? [$owner[1], self::model($owner[0])::query()->pluck('id')] : ['team_id', $teamIds];
-                $records = collect($snapshot[$type])->filter(fn (array $record): bool => ($type === 'items' || empty($record['deleted_at'])) && $ownerIds->contains($record[$ownerKey]));
-                self::stored($type)->whereNotIn('id', $records->pluck('id')->merge($pendingIds))->forceDelete();
+            foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->inSnapshot()) as $kind) {
+                $pendingIds = $pending->filter->isFor($kind)->pluck('record_id');
+                $pendingUuids = $pending->filter->isFor($kind)->pluck('client_uuid')->filter();
+                [$ownerKey, $ownerIds] = $kind->ownerKind() !== null ? [$kind->ownerKey(), $kind->ownerKind()->model()::query()->pluck('id')] : ['team_id', $teamIds];
+                $records = collect($snapshot[$kind->value])->filter(fn (array $record): bool => ($kind->keepsDeleted() || empty($record['deleted_at'])) && $ownerIds->contains($record[$ownerKey]));
+                $kind->stored()->whereNotIn('id', $records->pluck('id')->merge($pendingIds))->forceDelete();
                 $records = $records->reject(fn (array $record): bool => $pendingIds->contains($record['id']) || $pendingUuids->contains($record['client_uuid'] ?? null));
                 foreach ($records as $record) {
-                    $this->saveRecord($type, $record);
+                    $this->saveRecord($kind, $record);
                 }
             }
 
-            foreach (['item_photos', 'checklist_items', 'routine_steps'] as $type) {
-                [$ownerType, $ownerKey] = self::owner($type);
-                $orphans = self::model($type)::query()->whereNotIn($ownerKey, self::stored($ownerType)->select('id'))->pluck('id');
-                PendingWrite::query()->where('resource', $type)->whereIn('record_id', $orphans)->delete();
-                self::model($type)::query()->whereKey($orphans)->delete();
+            foreach (array_filter(SyncedKind::cases(), fn (SyncedKind $kind): bool => $kind->ownerKind() !== null) as $kind) {
+                $orphans = $kind->model()::query()->whereNotIn($kind->ownerKey(), $kind->ownerKind()->stored()->select('id'))->pluck('id');
+                PendingWrite::query()->where('resource', $kind)->whereIn('record_id', $orphans)->delete();
+                $kind->model()::query()->whereKey($orphans)->delete();
             }
 
             $this->saveRoutineOccurrences(
@@ -116,19 +106,19 @@ class SunnyStore
         });
     }
 
-    public function saveRecord(string $type, array $record): void
+    public function saveRecord(SyncedKind $kind, array $record): void
     {
-        $fields = self::storedFields($type);
-        self::stored($type)->updateOrCreate(['id' => $record['id']], ['server' => self::server(), ...array_fill_keys($fields, null), ...Arr::only($record, $fields)]);
+        $fields = $kind->storedFields();
+        $kind->stored()->updateOrCreate(['id' => $record['id']], ['server' => self::server(), ...array_fill_keys($fields, null), ...Arr::only($record, $fields)]);
 
-        if ($type === 'items' && is_array($record['photos'] ?? null)) {
+        if ($kind === SyncedKind::Items && is_array($record['photos'] ?? null)) {
             $this->savePhotos($record['id'], $record['photos']);
         }
     }
 
     public function savePhotos(int $itemId, array $photos): void
     {
-        $pending = PendingWrite::query()->forCurrentServer()->where('resource', 'item_photos')->get();
+        $pending = PendingWrite::query()->forCurrentServer()->where('resource', SyncedKind::ItemPhotos)->get();
         $pendingIds = $pending->pluck('record_id');
         $pendingUuids = $pending->pluck('client_uuid')->filter();
         $photos = collect($photos)->filter(fn (mixed $photo): bool => is_array($photo) && is_int($photo['id'] ?? null));
@@ -136,7 +126,7 @@ class SunnyStore
         ItemPhoto::query()->where('item_id', $itemId)->whereNotIn('id', $photos->pluck('id')->merge($pendingIds))->where('id', '>', 0)->delete();
 
         $photos->reject(fn (array $photo): bool => $pendingIds->contains($photo['id']) || $pendingUuids->contains($photo['client_uuid'] ?? null))
-            ->each(fn (array $photo) => $this->saveRecord('item_photos', [...$photo, 'item_id' => $itemId]));
+            ->each(fn (array $photo) => $this->saveRecord(SyncedKind::ItemPhotos, [...$photo, 'item_id' => $itemId]));
     }
 
     /**
@@ -180,16 +170,11 @@ class SunnyStore
             RoutineOccurrenceStep::query()->delete();
             RoutineOccurrence::query()->delete();
             DB::table('routine_days')->delete();
-            Item::withTrashed()->whereNotIn('id', $pending->where('resource', 'items')->pluck('record_id')
-                ->merge($pending->where('resource', 'item_photos')->pluck('payload.item_id')))->forceDelete();
-            ItemPhoto::query()->whereNotIn('id', $pending->where('resource', 'item_photos')->pluck('record_id'))->delete();
-            Recipe::query()->whereNotIn('id', $pending->where('resource', 'recipes')->pluck('record_id'))->delete();
-            ChecklistItem::query()->whereNotIn('id', $pending->where('resource', 'checklist_items')->pluck('record_id'))->delete();
-            Checklist::query()->whereNotIn('id', $pending->where('resource', 'checklists')->pluck('record_id')
-                ->merge($pending->where('resource', 'checklist_items')->pluck('payload.checklist_id')))->delete();
-            RoutineStep::query()->whereNotIn('id', $pending->where('resource', 'routine_steps')->pluck('record_id'))->delete();
-            Routine::query()->whereNotIn('id', $pending->where('resource', 'routines')->pluck('record_id')
-                ->merge($pending->where('resource', 'routine_steps')->pluck('payload.routine_id')))->delete();
+            foreach (SyncedKind::cases() as $kind) {
+                $kept = $pending->filter->isFor($kind)->pluck('record_id')
+                    ->merge($kind->childKind() !== null ? $pending->filter->isFor($kind->childKind())->pluck('payload.'.$kind->childKey()) : []);
+                $kind->stored()->whereNotIn('id', $kept)->forceDelete();
+            }
             Team::query()->whereNotIn('id', $pending->pluck('team_id'))->delete();
             DB::table('calendar_snapshots')->delete();
             DB::table('sunny_sync_states')->delete();
@@ -242,103 +227,6 @@ class SunnyStore
     public function requireEmailVerification(): void
     {
         DB::table('sunny_accounts')->where('server', self::server())->update(['email_verified_at' => null]);
-    }
-
-    /**
-     * The fields the forms edit, which a queued save writes straight onto the local record.
-     *
-     * @return list<string>
-     */
-    public static function editableFields(string $type): array
-    {
-        return match ($type) {
-            'recipes' => ['parent_id', 'name', 'source', 'servings', 'prep_time', 'cook_time', 'total_time', 'description', 'ingredients', 'instructions', 'notes', 'nutrition', 'tags'],
-            'items' => ['parent_id', 'type', 'name', 'metadata'],
-            'checklists' => ['type', 'name', 'user_id'],
-            'item_photos' => ['item_id'],
-            'checklist_items' => ['checklist_id', 'name', 'url'],
-            'routines' => ['name', 'time_of_day', 'frequency', 'weekdays', 'day_of_month', 'starts_on', 'is_active', 'user_id'],
-            'routine_steps' => ['routine_id', 'name'],
-        };
-    }
-
-    /** @return list<string> */
-    public static function storedFields(string $type): array
-    {
-        return match ($type) {
-            'recipes' => ['team_id', ...self::editableFields($type), 'photo_url', 'thumb_url', 'share_url', 'created_at', 'updated_at'],
-            'items' => ['team_id', ...self::editableFields($type), 'photo_url', 'thumb_url', 'created_at', 'updated_at', 'deleted_at'],
-            'item_photos' => [...self::editableFields($type), 'url', 'thumb_url', 'position', 'created_at', 'updated_at'],
-            'checklists' => ['team_id', ...self::editableFields($type), 'created_at', 'updated_at'],
-            'checklist_items' => [...self::editableFields($type), 'position', 'completed_at', 'completed_by', 'created_at', 'updated_at'],
-            'routines' => ['team_id', ...self::editableFields($type), 'created_at', 'updated_at'],
-            'routine_steps' => [...self::editableFields($type), 'position', 'created_at', 'updated_at'],
-        };
-    }
-
-    /** @return class-string<Recipe|Item|ItemPhoto|Checklist|ChecklistItem|Routine|RoutineStep> */
-    public static function model(string $type): string
-    {
-        return match ($type) {
-            'recipes' => Recipe::class,
-            'items' => Item::class,
-            'item_photos' => ItemPhoto::class,
-            'checklists' => Checklist::class,
-            'checklist_items' => ChecklistItem::class,
-            'routines' => Routine::class,
-            'routine_steps' => RoutineStep::class,
-        };
-    }
-
-    /** @param class-string<Recipe|Item|ItemPhoto|Checklist|ChecklistItem|Routine|RoutineStep> $model */
-    public static function type(string $model): string
-    {
-        return match ($model) {
-            Recipe::class => 'recipes',
-            Item::class => 'items',
-            ItemPhoto::class => 'item_photos',
-            Checklist::class => 'checklists',
-            ChecklistItem::class => 'checklist_items',
-            Routine::class => 'routines',
-            RoutineStep::class => 'routine_steps',
-        };
-    }
-
-    /** @return array{0: string, 1: string, 2: string}|null */
-    public static function owner(string $type): ?array
-    {
-        return match ($type) {
-            'item_photos' => ['items', 'item_id', 'photos'],
-            'checklist_items' => ['checklists', 'checklist_id', 'items'],
-            'routine_steps' => ['routines', 'routine_id', 'steps'],
-            default => null,
-        };
-    }
-
-    /** @return array{0: string, 1: string}|null */
-    public static function children(string $type): ?array
-    {
-        return match ($type) {
-            'items' => ['item_photos', 'item_id'],
-            'checklists' => ['checklist_items', 'checklist_id'],
-            'routines' => ['routine_steps', 'routine_id'],
-            default => null,
-        };
-    }
-
-    public static function stored(string $type): Builder
-    {
-        return self::model($type)::query()->withoutGlobalScope(SoftDeletingScope::class);
-    }
-
-    public static function inTeam(string $type, int $teamId): Builder
-    {
-        $query = self::model($type)::query()->where('server', self::server());
-        $owner = self::owner($type);
-
-        return $owner !== null
-            ? $query->whereIn($owner[1], self::inTeam($owner[0], $teamId)->select('id'))
-            : $query->where('team_id', $teamId);
     }
 
     public static function server(): string

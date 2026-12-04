@@ -4,6 +4,7 @@ use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyThumbnails;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Item;
 use App\Models\ItemPhoto;
 use App\Models\PendingWrite;
@@ -78,8 +79,8 @@ it('still shows downloaded thumbnails after the data folder moves', function ():
 
 it('still shows and uploads photos waiting for Sunny after the data folder moves', function (): void {
     $outbox = app(SunnyOutbox::class);
-    $outbox->queue('recipes', 1, ['name' => 'Buttermilk Pancakes'], 1, $this->photo);
-    $photoId = $outbox->queue('item_photos', 1, ['item_id' => 8], null, $this->photo);
+    $outbox->queue(SyncedKind::Recipes, 1, ['name' => 'Buttermilk Pancakes'], 1, $this->photo);
+    $photoId = $outbox->queue(SyncedKind::ItemPhotos, 1, ['item_id' => 8], null, $this->photo);
     Item::find(8)->update(['photo_url' => ItemPhoto::find($photoId)->url]);
 
     ($this->moveDataFolder)();

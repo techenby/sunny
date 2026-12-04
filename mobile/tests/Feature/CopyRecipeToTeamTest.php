@@ -3,6 +3,7 @@
 use App\Http\Integrations\Sunny\Requests\CopyRecipeRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
 use App\Http\Integrations\Sunny\SunnyStore;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Recipe;
 use App\Models\Team;
 use GuzzleHttp\Exception\ConnectException;
@@ -159,7 +160,7 @@ it('explains when Sunny refuses to copy', function (int $status, string $message
 it('waits for unsent changes to reach Sunny before copying', function (): void {
     addOtherTeams();
     Saloon::fake([CopyRecipeRequest::class => MockResponse::make(['data' => sunnyCopyOfRecipe(3)], 201)]);
-    app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Weekend Pancakes'], 1);
+    app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Weekend Pancakes'], 1);
 
     Native::visit('/recipes/1')
         ->tap('Copy to another team')

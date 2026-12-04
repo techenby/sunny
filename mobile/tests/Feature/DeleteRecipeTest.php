@@ -4,6 +4,7 @@ use App\Http\Integrations\Sunny\LocalChanges;
 use App\Http\Integrations\Sunny\Requests\DeleteRecordRequest;
 use App\Http\Integrations\Sunny\Requests\SyncRequest;
 use App\Http\Integrations\Sunny\SunnyOutbox;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Recipe;
 use Native\Mobile\Events\Alert\ButtonPressed;
 use Native\Mobile\Testing\Native;
@@ -78,7 +79,7 @@ it('keeps an offline deletion queued and the recipe hidden until Sunny can be re
 });
 
 it('deletes a recipe that never reached Sunny without queueing anything', function () {
-    $id = app(SunnyOutbox::class)->queue('recipes', 1, ['name' => 'Banana Bread']);
+    $id = app(SunnyOutbox::class)->queue(SyncedKind::Recipes, 1, ['name' => 'Banana Bread']);
 
     Native::visit('/recipes/'.$id)
         ->tap('delete-recipe')

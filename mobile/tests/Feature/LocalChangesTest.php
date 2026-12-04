@@ -8,6 +8,7 @@ use App\Http\Integrations\Sunny\Requests\SaveRecordRequest;
 use App\Http\Integrations\Sunny\SunnyStore;
 use App\Http\Integrations\Sunny\SunnySyncCoordinator;
 use App\Http\Integrations\Sunny\SunnyWrites;
+use App\Http\Integrations\Sunny\SyncedKind;
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
 use App\Models\Item;
@@ -181,7 +182,7 @@ it('counts a photo waiting to be added as a change to its thing', function (): v
 
 it('puts photos in order, makes the first the cover and sends the order', function (): void {
     foreach ([501, 502, 503] as $position => $id) {
-        app(SunnyStore::class)->saveRecord('item_photos', [
+        app(SunnyStore::class)->saveRecord(SyncedKind::ItemPhotos, [
             'id' => $id, 'item_id' => 3, 'position' => $position, 'url' => "https://sunny.example/photos/{$id}.jpg", 'thumb_url' => null,
             'created_at' => '2026-11-16T10:00:00Z', 'updated_at' => '2026-11-16T10:00:00Z',
         ]);
@@ -240,6 +241,19 @@ it('unchecks a list, and takes the uncheck back by ticking the items again befor
 
     expect(ChecklistItem::find(2)->completed_at)->not->toBeNull()
         ->and($sent)->toBe([['PATCH', '/teams/family/checklists/1/items/2', ['completed' => true]]]);
+});
+
+it('ticks the items again when an uncheck is taken back on a list the server hasn’t created yet', function (): void {
+    $list = $this->changes->make(fn (Changes $changes): int => $changes->save(Checklist::class, ['name' => 'Packing', 'type' => 'todo'], teamId: 1))->value;
+    $socks = $this->changes->make(fn (Changes $changes): int => $changes->save(ChecklistItem::class, ['checklist_id' => $list, 'name' => 'Socks'], teamId: 1))->value;
+    $this->changes->make(fn (Changes $changes): int => $changes->save(ChecklistItem::class, ['completed' => true], $socks));
+    $this->changes->make(fn (Changes $changes) => $changes->uncheckAll($list));
+
+    $recheck = $this->changes->make(fn (Changes $changes) => $changes->recheck($list, [$socks]));
+
+    expect($list)->toBeLessThan(0)
+        ->and($recheck->ok)->toBeTrue()
+        ->and(ChecklistItem::find($socks)->completed_at)->not->toBeNull();
 });
 
 it('restores a deleted thing and deletes it forever', function (): void {
