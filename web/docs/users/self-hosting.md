@@ -174,7 +174,7 @@ without them.
 | `OPENWEATHER_API_KEY` | The weather tile on the kiosk, from [OpenWeather](https://openweathermap.org/api). |
 | `MAPBOX_API_KEY` | Address suggestions when you set the kiosk's location, from [Mapbox](https://www.mapbox.com). |
 
-sunnyhome.app also uses Bento for its mailing list and page views. Leave the `BENTO_*`
+sunnyhome.app also uses Bento for its mailing list. Leave the `BENTO_*`
 variables unset; SunnyHome skips Bento when they're empty.
 
 ## Keep costs down

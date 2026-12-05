@@ -60,11 +60,11 @@ test('displays the privacy policy', function () {
         ->assertOk()
         ->assertSee('<title>Privacy Policy - ' . config('app.name') . '</title>', false)
         ->assertSee('<h1', false)
-        ->assertSee('Last updated November 29, 2026')
+        ->assertSee('Last updated December 4, 2026')
         ->assertSee('Crash reports are kept by NativeWatch for up to 90 days.')
         ->assertSee('is not directed to children under 13')
-        ->assertSee('counts page views in the app at my.sunnyhome.app')
-        ->assertDontSee('page views on our website')
+        ->assertSee('Bento</strong> keeps our mailing list.', false)
+        ->assertDontSee('page views')
         ->assertSee('href="/delete-account"', false)
         ->assertSee('href="/terms"', false);
 });
