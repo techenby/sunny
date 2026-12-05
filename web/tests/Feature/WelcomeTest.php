@@ -1,7 +1,7 @@
 <?php
 
+use App\Models\KioskDevice;
 use App\Models\User;
-use Illuminate\Support\Js;
 
 test('displays the landing page for guests', function () {
     $this->get('/')
@@ -72,6 +72,7 @@ test('displays the privacy policy', function () {
         ->assertSee('Privacy Policy')
         ->assertSee('Crash reports are kept by NativeWatch for up to 90 days.')
         ->assertSee('is not directed to children under 13')
+        ->assertDontSee('page views')
         ->assertSee(route('delete-account'))
         ->assertSee(route('terms'));
 });
@@ -102,31 +103,44 @@ test('displays the terms of service', function () {
         ->assertSee(route('privacy'));
 });
 
-test('loads bento in production when it is configured', function () {
+test('guest pages do not load bento', function () {
     app()->detectEnvironment(fn (): string => 'production');
     config(['bentonow.site_uuid' => 'site-uuid']);
 
-    $this->get('/')
-        ->assertOk()
-        ->assertSee('<script src="https://app.bentonow.com/site-uuid.js" defer></script>', false);
+    $this->get('/')->assertOk()->assertDontSee('bentonow.com', false);
+    $this->get(route('login'))->assertOk()->assertDontSee('bentonow.com', false);
 });
 
-test('leaves bento out in production when it is not configured', function () {
-    app()->detectEnvironment(fn (): string => 'production');
-    config(['bentonow.site_uuid' => null]);
-
-    $this->get('/')
-        ->assertOk()
-        ->assertDontSee('https://app.bentonow.com/', false);
-});
-
-test('identifies signed-in users to bento in production', function () {
+test('onboarding does not load bento', function () {
     app()->detectEnvironment(fn (): string => 'production');
     config(['bentonow.site_uuid' => 'site-uuid']);
-    $user = User::factory()->create(['email' => "o'brien@example.com"]);
 
-    $this->actingAs($user)
+    $this->actingAs(User::factory()->needsOnboarding()->create())
+        ->get(route('onboarding'))
+        ->assertOk()
+        ->assertDontSee('bentonow.com', false);
+});
+
+test('the app does not load bento or identify the user to it', function () {
+    app()->detectEnvironment(fn (): string => 'production');
+    config(['bentonow.site_uuid' => 'site-uuid']);
+
+    $this->actingAs(User::factory()->create())
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('bento.identify(' . Js::from($user->email) . ');', false);
+        ->assertDontSee('bentonow.com', false)
+        ->assertDontSee('bento.identify', false);
+});
+
+test('the kiosk does not load bento', function () {
+    app()->detectEnvironment(fn (): string => 'production');
+    config(['bentonow.site_uuid' => 'site-uuid']);
+    $user = User::factory()->create();
+    $device = KioskDevice::factory()->paired($user, $user->currentTeam)->create();
+
+    $this->actingAs($user)
+        ->withSession(['kiosk_device_id' => $device->id])
+        ->get(route('kiosk.calendar', ['current_team' => $user->currentTeam->slug]))
+        ->assertOk()
+        ->assertDontSee('bentonow.com', false);
 });

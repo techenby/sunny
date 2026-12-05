@@ -1,7 +1,7 @@
 <x-layouts::guest>
     <div class="max-w-3xl">
         <flux:heading level="1" size="xl">Privacy Policy</flux:heading>
-        <flux:text class="mt-2">Last updated November 29, 2026</flux:text>
+        <flux:text class="mt-2">Last updated December 4, 2026</flux:text>
 
         <flux:text size="lg" class="mt-4">
             SunnyHome is a family dashboard operated by TechEnby ("we", "us"). This policy explains what
@@ -34,7 +34,7 @@
             <li><strong>Laravel Nightwatch</strong> collects error and performance monitoring data.</li>
             <li><strong>NativeWatch</strong> receives crash reports from the mobile apps when you choose to share them.</li>
             <li><strong>Resend</strong> sends account email, like email verification, password resets and team invitations.</li>
-            <li><strong>Bento</strong> keeps our mailing list and records page views on our website.</li>
+            <li><strong>Bento</strong> keeps our mailing list.</li>
             <li><strong>Mapbox</strong> suggests addresses when you set up a kiosk's weather location.</li>
             <li><strong>OpenWeather</strong> receives your kiosk's location to provide the forecast.</li>
         </ul>
@@ -50,8 +50,7 @@
 
         <flux:heading level="2" size="lg" class="mt-10">Cookies</flux:heading>
         <flux:text size="lg" class="mt-4">
-            We use cookies to keep you signed in and protect against forged requests. Bento also uses a cookie to count
-            page views on our website.
+            We use cookies to keep you signed in and protect against forged requests.
         </flux:text>
 
         <flux:heading level="2" size="lg" class="mt-10">Keeping and deleting your data</flux:heading>

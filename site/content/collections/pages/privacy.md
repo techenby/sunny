@@ -2,7 +2,7 @@
 id: 57164d09-3163-45ac-bab8-3aa5cb4524ec
 blueprint: legal
 title: 'Privacy Policy'
-updated_on: '2026-11-29'
+updated_on: '2026-12-04'
 template: legal
 ---
 SunnyHome is a family dashboard operated by TechEnby ("we", "us"). This policy explains what information we collect when you use this website, the SunnyHome app at my.sunnyhome.app, and the SunnyHome mobile apps, and what we do with it. SunnyHome is open source, so you can also read [the code](https://github.com/techenby/sunnyhome) to see exactly how your data is handled.
@@ -28,7 +28,7 @@ We share only what's needed with the services that help us run SunnyHome:
 - **Laravel Nightwatch** collects error and performance monitoring data.
 - **NativeWatch** receives crash reports from the mobile apps when you choose to share them.
 - **Resend** sends account email, like email verification, password resets and team invitations.
-- **Bento** keeps our mailing list and counts page views in the app at my.sunnyhome.app.
+- **Bento** keeps our mailing list.
 - **Mapbox** suggests addresses when you set up a kiosk's weather location.
 - **OpenWeather** receives your kiosk's location to provide the forecast.
 
@@ -38,7 +38,7 @@ Everyone on a team can see the content shared with that team. We may also disclo
 
 ## Cookies
 
-We use cookies to keep you signed in and protect against forged requests. Bento also uses a cookie to count page views in the app at my.sunnyhome.app. This website doesn't use Bento.
+We use cookies to keep you signed in and protect against forged requests.
 
 ## Keeping and deleting your data
 
